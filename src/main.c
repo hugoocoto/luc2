@@ -1,10 +1,21 @@
-#include "parser.h"
+#include "compiler.h"
+
+#include <assert.h>
+#include <stdarg.h>
 
 int
-main(int argc, char **argv)
+main(__unused int argc, __unused char **argv)
 {
-        parse(stdin);
+        char *file_contents = read_entire_file("./test.lu");
+        assert(file_contents != NULL);
+
+        Lex_Loc loc = compiler_start_lexer(file_contents);
+        while (true) {
+                Lexeme lex = compiler_get_lexeme(&loc);
+                compiler_print_lexeme(lex);
+
+                if (lex.type == END_OF_FILE) break;
+        }
 
         return 0;
-        (void) argc, (void) argv;
 }

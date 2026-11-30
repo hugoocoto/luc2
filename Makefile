@@ -9,8 +9,12 @@ LDFLAGS =
 LDLIBS  =
 CLANG_FORMAT = clang-format
 
-.PHONY: all 
-all: $(OUT)
+.PHONY: all
+all: $(OUT) run
+
+.PHONY: run
+run: $(OUT)
+	./$(OUT)
 
 $(OUT): $(OBJ) 
 	$(CC) $(LDFLAGS) $(OBJ) $(LDLIBS) -o $@

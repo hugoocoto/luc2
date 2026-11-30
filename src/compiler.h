@@ -1,0 +1,108 @@
+#ifndef COMPILER_H_
+#define COMPILER_H_
+
+#include "helpers.h" // just to be referenced when this header is included
+
+#define LIST_OF_LEXEMES(X)                      \
+        X(LPARENT, "\\(")                       \
+        X(RPARENT, ")")                         \
+        X(LBRACE, "\\[")                        \
+        X(RBRACE, "]")                          \
+        X(LBRACKET, "\\{")                      \
+        X(RBRACKET, "}")                        \
+        X(HASH, "#")                            \
+        X(COMMA, ",")                           \
+        X(DOT, "\\.")                           \
+        X(MINUS, "-")                           \
+        X(PLUS, "\\+")                          \
+        X(SEMICOLON, ";")                       \
+        X(COLON, ":")                           \
+        X(COLON_COLON, "::")                    \
+        X(SLASH, "/")                           \
+        X(STAR, "\\*")                          \
+        X(BANG, "!")                            \
+        X(BANG_EQUAL, "!=")                     \
+        X(EQUAL, "=")                           \
+        X(EQUAL_EQUAL, "==")                    \
+        X(GREATER, ">")                         \
+        X(GREATER_EQUAL, ">=")                  \
+        X(LESS, "<")                            \
+        X(LESS_EQUAL, "<=")                     \
+        X(IDENTIFIER, "[a-zA-Z_][a-zA-Z_0-9]*") \
+        X(STRING, "\"[^\"]\"")                  \
+        X(NUMBER, "[0-9]+(\\.[0-9]*)?")         \
+        X(AND, "&&")                            \
+        X(CLASS, "class")                       \
+        X(ELSE, "else")                         \
+        X(FALSE, "false")                       \
+        X(FUNCTION, "func")                     \
+        X(VAR, "var")                           \
+        X(FOR, "for")                           \
+        X(IF, "if")                             \
+        X(NIL, "nil")                           \
+        X(OR, "or")                             \
+        X(AT, "at")                             \
+        X(EXTERN, "extern")                     \
+        X(RETURN, "return")                     \
+        X(TRUE, "true")                         \
+        X(WHILE, "while")                       \
+        X(END_OF_FILE, "$")                     \
+        X(BITWISE_AND, "&")                     \
+        X(BITWISE_OR, "|")                      \
+        X(BITWISE_XOR, "\\^")                   \
+        X(BITWISE_NOT, "~")                     \
+        X(PLUS_PLUS, "\\+\\+")                  \
+        X(MINUS_MINUS, "--")                    \
+        X(SHIFT_LEFT, "<<")                     \
+        X(SHIFT_RIGHT, ">>")
+
+// getters
+#define LOL_GET_NAME(name, ...) name
+#define LOL_GET_NAME_AS_STR(name, ...) #name
+#define LOL_GET_REGEX(name, regex, ...) "^" regex
+
+// this are x-macro-macros that uses the getters
+#define LOL_NAME_TO_SWITCH_CASE_THEN_REPR(...) \
+        case LOL_GET_NAME(__VA_ARGS__): return LOL_GET_NAME_AS_STR(__VA_ARGS__);
+
+#define LOL_TO_ENUM_NAME(...) LOL_GET_NAME(__VA_ARGS__),
+
+#define LEXEME(...)         \
+        (Lexeme)            \
+        {                   \
+                __VA_ARGS__ \
+        }
+
+typedef struct Lex_Loc Lex_Loc;
+typedef struct Lexeme Lexeme;
+
+typedef enum Lex_Type {
+        LEX_NOT_ASSIGNED = 0,
+        LIST_OF_LEXEMES(LOL_TO_ENUM_NAME)
+        LEX_INVALID,
+} Lex_Type;
+
+struct Lex_Loc {
+        struct {
+                int line;
+                int offset;
+        } number_of;
+        struct {
+                const char *lexeme;
+                const char *file;
+                const char *line;
+        } ptr_to;
+};
+
+struct Lexeme {
+        Lex_Loc location;
+        int length;
+        Lex_Type type;
+};
+
+Lex_Loc compiler_start_lexer(const char *);
+char *compiler_lexeme_print_type(Lex_Type);
+void compiler_print_lexeme(Lexeme);
+Lexeme compiler_get_lexeme(Lex_Loc *);
+
+#endif // !COMPILER_H_
