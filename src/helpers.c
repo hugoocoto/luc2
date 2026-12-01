@@ -2,6 +2,14 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+
+const char *
+str_to_cstr(const char *str, int len)
+{
+        // I hope malloc doesn't fail
+        return memcpy(malloc(len + 1), str, len);
+}
 
 char *
 format(const char *fmt, ...)

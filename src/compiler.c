@@ -1,156 +1,233 @@
 #include "compiler.h"
-
+#include "lexer.h"
+#include "symbol_tables.h"
 #include <assert.h>
-#include <ctype.h>
-#include <regex.h>
+#include <setjmp.h>
 
-bool
-compiler_is_loc_valid(Lex_Loc loc)
+// TODO: expressions not implemented
+Expr *
+parse_expression(__unused Lex_Loc loc)
 {
-        // todo: test if this works - this case should never be reached
-        if (loc.ptr_to.lexeme == NULL || loc.ptr_to.file == NULL || loc.ptr_to.line == NULL) {
-                DBG(loc.ptr_to.lexeme, "%p");
-                DBG(loc.ptr_to.line, "%p");
-                DBG(loc.ptr_to.file, "%p");
-                return false;
-        }
-        return true;
+        return NULL;
 }
 
-Lex_Loc
-compiler_start_lexer(const char *file_content)
+Node *compiler_stmt_get_block(Lex_Loc loc);
+Node *compiler_stmt_get_exprstmt(Lex_Loc loc);
+Node *compiler_stmt_get_assert(Lex_Loc loc);
+Node *compiler_stmt_get_return(Lex_Loc loc);
+Node *compiler_stmt_get_if(Lex_Loc loc);
+Node *compiler_stmt_get_stmt(Lex_Loc loc);
+Node *compiler_stmt_get_funcdecl(Lex_Loc loc);
+Node *compiler_stmt_get_vardecl(Lex_Loc loc);
+Node *compiler_stmt_get_declaration(Lex_Loc loc);
+Node *compiler_stmt_get_pogram(Lex_Loc loc);
+
+// the problem with jumps is that they are not re-entrant, at least as I think
+// about them at the time of writing this.
+jmp_buf error_buf;
+
+void
+report_error(Lex_Loc loc)
 {
-        Lex_Loc loc = {
-                .number_of.line   = 0,
-                .number_of.offset = 0,
-                .ptr_to.file      = file_content,
-                .ptr_to.line      = file_content,
-                .ptr_to.lexeme    = file_content,
-        };
-        return loc;
+        printf("Parsing error: Could not identify what you want to do here:\n");
+        lexer_report_loc(loc, 1);
+        printf("Please fix your code before running the compiler again. Thanks.\n");
 }
 
-char *
-compiler_lex_type_repr(Lex_Type t)
+Sym_Table *
+get_table_of_types()
 {
-        switch (t) {
-                LIST_OF_LEXEMES(LOL_NAME_TO_SWITCH_CASE_THEN_REPR)
-        default:
-                panic("Unknown token type %d\n", t);
+        BACKTRACE();
+        // maybe use a custom type
+        static Sym_Table *table = NULL;
+        if (table) return table;
+        table = symbol_table_new();
+        assert(table);
+        return table;
+}
+
+Sym_Table *
+get_table_of_functions()
+{
+        BACKTRACE();
+        // maybe use a custom type
+        static Sym_Table *table = NULL;
+        if (table) return table;
+        table = symbol_table_new();
+        assert(table);
+        return table;
+}
+
+Sym_Table *
+get_table_of_names()
+{
+        BACKTRACE();
+        // maybe use a custom type
+        static Sym_Table *table = NULL;
+        if (table) return table;
+        table = symbol_table_new();
+        assert(table);
+        return table;
+}
+
+#define LON_DEFINE_NODE_NEW_BY_TYPE(upper, lower, ...)                       \
+        static __unused Node *node_new_##lower(FUNCTION_PARAMS(__VA_ARGS__)) \
+        {                                                                    \
+                Node *node = calloc(1, sizeof(Node));                        \
+                node->type = upper;                                          \
+                return node;                                                 \
         }
+
+LIST_OF_NODES(LON_DEFINE_NODE_NEW_BY_TYPE)
+
+// pogram -> declaration* EOF
+Node *
+compiler_stmt_get_pogram(Lex_Loc __unused loc)
+{
+        BACKTRACE("loc (%d:%d)", loc.number_of.line, loc.number_of.offset);
+        Node *n = node_new_program((Node_List) { 0 });
+        Node *next;
+        while ((next = compiler_stmt_get_declaration(loc))) {
+                da_append(&n->as.program.stmts, next);
+        }
+        return n;
+}
+
+// declaration -> vardecl | funcdecl | stmt
+Node *
+compiler_stmt_get_declaration(Lex_Loc loc)
+{
+        BACKTRACE("loc (%d:%d)", loc.number_of.line, loc.number_of.offset);
+        return compiler_stmt_get_vardecl(loc)  ?:
+               compiler_stmt_get_funcdecl(loc) ?:
+               compiler_stmt_get_stmt(loc)     ?:
+                                                 (report_error(loc), NULL);
+}
+
+// vardecl -> IDENTIFIER IDENTIFIER ("=" expr)? ";"
+//            ^^ type ^^ ^^ name ^^
+Node *
+compiler_stmt_get_vardecl(Lex_Loc __unused loc)
+{
+        BACKTRACE("loc (%d:%d)", loc.number_of.line, loc.number_of.offset);
+        Lexeme lex;
+        if (!lexer_consume_if_match_type(&loc, IDENTIFIER, &lex)) return NULL;
+        const char *type = str_to_cstr(lex.location.ptr_to.lexeme, lex.length);
+
+        if (!lexer_consume_if_match_type(&loc, IDENTIFIER, &lex)) return NULL;
+        const char *name = str_to_cstr(lex.location.ptr_to.lexeme, lex.length);
+
+        // do not check for name collision here. Let the symbol table do it.
+        // because symbol_exists search in all the scopes. Maybe I can write the
+        // alternative just for the last scope, but it's not done at the time of
+        // writing this.
+
+        if (!symbol_exists(get_table_of_types(), type)) {
+                panic("Type does not exist error\n No yet implemented\n");
+        }
+
+        symbol_declare(get_table_of_names(), name, type);
+
+        if (lexer_consume_if_match_type(&loc, EQUAL, NULL)) {
+                panic("Assign value at declaration is not yet implemented\n");
+        }
+
+        Node *n = node_new_vardecl(name, type, NULL);
+        return n;
+}
+
+// funcdecl -> IDENTIFIER IDENTIFIER "(" expr? ("," expr)* ")" block
+Node *
+compiler_stmt_get_funcdecl(Lex_Loc __unused loc)
+{
+        BACKTRACE("loc (%d:%d)", loc.number_of.line, loc.number_of.offset);
+        return NULL;
+        Node *n = node_new_funcdecl();
+        return n;
+}
+
+// stmt -> block | assert | exprstmt | if | return
+Node *
+compiler_stmt_get_stmt(Lex_Loc __unused loc)
+{
+        BACKTRACE("loc (%d:%d)", loc.number_of.line, loc.number_of.offset);
+        return compiler_stmt_get_block(loc)    ?:
+               compiler_stmt_get_assert(loc)   ?:
+               compiler_stmt_get_exprstmt(loc) ?:
+               compiler_stmt_get_if(loc)       ?:
+               compiler_stmt_get_return(loc)   ?:
+                                                 (report_error(loc), NULL);
+}
+
+// if -> "if" "(" expr ")" declaration ("else" declaration)?
+Node *
+compiler_stmt_get_if(Lex_Loc __unused loc)
+{
+        BACKTRACE("loc (%d:%d)", loc.number_of.line, loc.number_of.offset);
+        return NULL;
+        Node *n = node_new_if();
+        return n;
+}
+
+// return -> "return" expr ";"
+Node *
+compiler_stmt_get_return(Lex_Loc __unused loc)
+{
+        BACKTRACE("loc (%d:%d)", loc.number_of.line, loc.number_of.offset);
+        return NULL;
+        Node *n = node_new_return();
+        return n;
+}
+
+// assert -> "assert" expr ";"
+Node *
+compiler_stmt_get_assert(Lex_Loc __unused loc)
+{
+        BACKTRACE("loc (%d:%d)", loc.number_of.line, loc.number_of.offset);
+        return NULL;
+        Node *n = node_new_assert();
+        return n;
+}
+
+// exprstmt -> expr ";"
+Node *
+compiler_stmt_get_exprstmt(Lex_Loc __unused loc)
+{
+        BACKTRACE("loc (%d:%d)", loc.number_of.line, loc.number_of.offset);
+        return NULL;
+        Expr *expr = parse_expression(loc);
+        if (!expr) {
+                panic("Expected expression but something goes wrong. Error no yet implemented\n");
+                return NULL;
+        }
+        lexer_expect_consume_and_get(&loc, SEMICOLON, error_buf, 0);
+        Node *n = node_new_exprstmt();
+        return n;
+}
+
+// block -> "{" (stmt ";")* "}"
+Node *
+compiler_stmt_get_block(Lex_Loc __unused loc)
+{
+        BACKTRACE("loc (%d:%d)", loc.number_of.line, loc.number_of.offset);
+        return NULL;
+        Node *n = node_new_block();
+        return n;
 }
 
 void
-compiler_print_lexeme(Lexeme lex)
+parser_start(Lex_Loc loc)
 {
-        printf("Lex type: '%s' literal: '%.*s' at: line %d, offset %d\n", compiler_lex_type_repr(lex.type), lex.length, lex.location.ptr_to.lexeme, lex.location.number_of.line, lex.location.number_of.offset);
-}
+        BACKTRACE("loc (%d:%d)", loc.number_of.line, loc.number_of.offset);
+        // the problem with longjmp/setjmp is that it doesn't work for
+        // re-entrant compilers. This is a problem for the future. Let's ignore
+        // errors for now.
 
-void
-compiler_report_loc(Lex_Loc loc, int underline_chars)
-{
-        if (!compiler_is_loc_valid(loc)) panic("Invalid location: locators are null\n");
-
-        // this function is not properly tested
-        char *prefix;
-        int prefix_len = asprintf(&prefix, "%d: %d", loc.number_of.line + 1, loc.number_of.offset + 1);
-
-        // if offset + underline_chars > sizeof line it's going to do weird things
-        char line[80] = { 0 };
-        snprintf(line, sizeof line - 1, "%s", loc.ptr_to.line);
-        TRIM_AT(line, '\n');
-
-        printf("%s | %.*s\n", prefix, (int) sizeof line, line);
-        printf("%*s | ", prefix_len, "");
-        for (int i = 0; i < loc.number_of.offset && i < (int) sizeof line; i++) {
-                putchar(' ');
-        }
-        for (int i = 0; i < underline_chars && i < (int) sizeof line; i++) {
-                putchar('^');
-        }
-        printf("\n");
-}
-
-#define LOL_DEFINE_REGEX_WRAPPERS(name, ...)                                              \
-        regex_t *name##_get_regex()                                                       \
-        {                                                                                 \
-                static bool init = false;                                                 \
-                static regex_t reg;                                                       \
-                if (init) return &reg;                                                    \
-                int flags = REG_EXTENDED | /* Use POSIX Extended RE */                    \
-                            REG_ICASE;     /* Do not differentiate case */                \
-                int errcode;                                                              \
-                char *regex = LOL_GET_REGEX(name, __VA_ARGS__);                           \
-                if ((errcode = regcomp(&reg, regex, flags))) {                            \
-                        char errbuf[1024];                                                \
-                        regerror(errcode, &reg, errbuf, sizeof errbuf);                   \
-                        panic("regex: %s\n\t\t-> in %s: `%s`\n\n", errbuf, #name, regex); \
-                        exit(1);                                                          \
-                }                                                                         \
-                init = true;                                                              \
-                return &reg;                                                              \
+        if (setjmp(error_buf)) {
+                panic("Jumped to error recovery but it's no yet implemented\n");
         }
 
-LIST_OF_LEXEMES(LOL_DEFINE_REGEX_WRAPPERS)
+        Node *root = compiler_stmt_get_pogram(loc);
 
-#define LOL_REGEX_MATCH_OR_ELSE(name, ...)                                      \
-        if (regex_match(loc->ptr_to.line, name##_get_regex(), &len)) {          \
-                Lex_Loc current_loc = *loc;                                     \
-                /* avance by 1 char*/                                           \
-                loc->ptr_to.lexeme += len;                                      \
-                loc->number_of.offset += len;                                   \
-                return LEXEME(.length   = len,                                  \
-                              .location = current_loc,                          \
-                              .type     = LOL_TO_ENUM_NAME(name, __VA_ARGS__)); \
-        }
-
-static bool
-regex_match(const char *text, regex_t *regex, int *match_len)
-{
-        regmatch_t pmatch;
-        if (regexec(regex, text, 1, &pmatch, 0)) return false;
-        assert(pmatch.rm_so == 0);
-        *match_len = pmatch.rm_eo;
-        return true;
-}
-
-Lexeme
-compiler_get_lexeme(Lex_Loc *loc)
-{
-repeat:
-        if (!compiler_is_loc_valid(*loc)) panic("Invalid location: locators are null\n");
-
-        char current_char = loc->ptr_to.line[loc->number_of.offset];
-
-        if (current_char == '\n') {
-                // avance by 1 char and jump to the new line
-                loc->ptr_to.line   = &loc->ptr_to.line[loc->number_of.offset + 1];
-                loc->ptr_to.lexeme = loc->ptr_to.line;
-                loc->number_of.line += 1;
-                loc->number_of.offset = 0;
-                goto repeat;
-        }
-
-        if (isspace(current_char)) {
-                // avance by 1 char
-                loc->ptr_to.lexeme += 1;
-                loc->number_of.offset += 1;
-                goto repeat;
-        }
-
-        int len;
-        LIST_OF_LEXEMES(LOL_REGEX_MATCH_OR_ELSE)
-
-        // This case is already covered by the regex if END_OF_FILE regex is "$"
-        if (current_char == '\0' || current_char == EOF) {
-                return (Lexeme) {
-                        .location = *loc,
-                        .type     = END_OF_FILE,
-                        .length   = 0,
-                };
-        }
-
-
-        compiler_report_loc(*loc, 1);
-        panic("Branch not implemented for lexeme at line %d, offset %d\n", loc->number_of.line, loc->number_of.offset);
+        printf("root: %p\n", root);
 }
