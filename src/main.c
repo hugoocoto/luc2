@@ -1,4 +1,5 @@
 #include "compiler.h"
+#include "helpers.h"
 #include "lexer.h"
 
 #include <assert.h>
@@ -21,9 +22,11 @@ main(__unused int argc, __unused char **argv)
         }
 
 #else
-        parser_start(loc);
+        __unused Node *root = parser_start(loc, NULL);
+        // parser_print_ast(root);
 
 #endif
+        free(file_contents);
 
         return 0;
 }

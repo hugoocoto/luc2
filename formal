@@ -9,7 +9,7 @@
 - term -> factor (("-" | "+") factor)*
 - factor -> unary (("/" | "\*") unary)*
 - unary -> ("!" | "-") unary | call
-- call -> group "(" expr? ("," expr)* ")"
+- call -> group "(" expr? ("," expr)* ")" | group
 - group -> "(" expr ")" | literal
 - literal -> NUM | STR | "true" | "false" | IDENTIFIER
 

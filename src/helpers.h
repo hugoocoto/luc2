@@ -4,6 +4,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#define printf(fmt, ...) fprintf(stdout, "[" __FILE__ ":%-3d] " fmt, __LINE__, ##__VA_ARGS__)
+
 char *format(const char *fmt, ...);
 char *read_entire_file(const char *path);
 char *read_entire_file_opened(FILE *f);

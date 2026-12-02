@@ -1,7 +1,20 @@
 #include "lexer.h"
+#include "helpers.h"
 #include <assert.h>
 #include <ctype.h>
 #include <regex.h>
+
+static char *
+lexer_lexeme_type_repr(Lex_Type t)
+{
+        // I don't use a lookup table because clang formatting breaks when I
+        // define the X macro for each element of the table (the [XXX] = "YYY",)
+        switch (t) {
+                LIST_OF_LEXEMES(LOL_NAME_TO_SWITCH_CASE_THEN_REPR)
+        default:
+                panic("Unknown token type %d\n", t);
+        }
+}
 
 static Lex_Loc
 avance(Lex_Loc loc, int len)
@@ -116,7 +129,7 @@ lexer_report_loc(Lex_Loc loc, int underline_chars)
         for (i = 0; i < underline_chars && i < (int) sizeof line; i++) {
                 putchar('^');
         }
-        printf("\n");
+        puts("");
 }
 
 void
@@ -178,11 +191,13 @@ lexer_get_and_consume(Lex_Loc *loc)
 }
 
 PUBLIC_API Lexeme
-lexer_expect_consume_and_get(Lex_Loc *loc, Lex_Type type, jmp_buf jmpbuf, int jmpval)
+lexer_expect_consume_and_get(Lex_Loc *loc, Lex_Type expected, jmp_buf jmpbuf, int jmpval)
 {
         Lexeme l = lexer_get_and_consume(loc);
-        if (l.type == type) return l;
+        if (l.type == expected) return l;
 
+        printf("Error: expected %s but %s found\n", lexer_lexeme_type_repr(expected), lexer_lexeme_type_repr(l.type));
+        lexer_report_loc(l.location, l.length);
         longjmp(jmpbuf, jmpval);
 }
 
@@ -218,18 +233,6 @@ lexer_start(const char *file_content)
         };
         assert(loc_is_valid(loc));
         return loc;
-}
-
-char *
-lexer_lexeme_type_repr(Lex_Type t)
-{
-        // I don't use a lookup table because clang formatting breaks when I
-        // define the X macro for each element of the table (the [XXX] = "YYY",)
-        switch (t) {
-                LIST_OF_LEXEMES(LOL_NAME_TO_SWITCH_CASE_THEN_REPR)
-        default:
-                panic("Unknown token type %d\n", t);
-        }
 }
 
 void

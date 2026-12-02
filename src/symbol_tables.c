@@ -1,4 +1,5 @@
 #include "symbol_tables.h"
+#include "helpers.h"
 
 #define BT_IMPLEMENTATION
 #include "bt.h"
