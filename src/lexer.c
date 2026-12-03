@@ -3,8 +3,9 @@
 #include <assert.h>
 #include <ctype.h>
 #include <regex.h>
+#include <stdio.h>
 
-static char *
+ char *
 lexer_lexeme_type_repr(Lex_Type t)
 {
         // I don't use a lookup table because clang formatting breaks when I
@@ -17,8 +18,9 @@ lexer_lexeme_type_repr(Lex_Type t)
 }
 
 static Lex_Loc
-avance(Lex_Loc loc, int len)
+lex_avance(Lex_Loc loc, int len)
 {
+        assert(len > 0);
         /* avance by 1 char */
         loc.ptr_to.lexeme += len;
         loc.number_of.offset += len;
@@ -41,8 +43,12 @@ avance(Lex_Loc loc, int len)
                         loc.number_of.offset += 1;
                         continue;
                 }
+
+                // assert(current_char != 0);
+                // assert(current_char != EOF);
                 break;
         }
+
         return loc;
 }
 
@@ -97,6 +103,8 @@ regex_match(const char *text, regex_t *regex, int *match_len)
 {
         regmatch_t pmatch;
         if (regexec(regex, text, 1, &pmatch, 0)) return false;
+        // DBG(pmatch.rm_so, "%d");
+        // DBG(text, "%s");
         assert(pmatch.rm_so == 0);
         *match_len = pmatch.rm_eo;
         return true;
@@ -117,7 +125,7 @@ lexer_report_loc(Lex_Loc loc, int underline_chars)
         // if offset + underline_chars > sizeof line
         // it's going to do weird things
         char line[80] = { 0 };
-        snprintf(line, sizeof line - 1, "%s", loc.ptr_to.line);
+        snprintf(line, sizeof line - 1, "%s", *loc.ptr_to.line ? loc.ptr_to.line : " [end of file]");
         TRIM_AT(line, '\n');
 
         int i;
@@ -137,7 +145,8 @@ lexer_consume(Lex_Loc *loc)
 {
         // tricky stuff. Do not try this at home
         Lexeme l = lexer_get(*loc);
-        avance(l.location, l.length);
+        lex_avance(l.location, l.length);
+        assert(*l.location.ptr_to.lexeme != 0);
 }
 
 Lexeme
@@ -186,7 +195,8 @@ PUBLIC_API Lexeme
 lexer_get_and_consume(Lex_Loc *loc)
 {
         Lexeme lex = lexer_get(*loc);
-        *loc       = avance(lex.location, lex.length);
+        *loc       = lex_avance(lex.location, lex.length);
+        assert(*loc->ptr_to.lexeme != 0);
         return lex;
 }
 
@@ -215,7 +225,7 @@ lexer_consume_if_match_type(__unused Lex_Loc *loc, __unused Lex_Type type, Lexem
         Lexeme l;
         if (lexer_match_type(*loc, type, &l)) {
                 *lex = l;
-                *loc = avance(l.location, l.length);
+                *loc = lex_avance(l.location, l.length);
                 return true;
         }
         return false;

@@ -161,11 +161,15 @@ const char *str_to_cstr(const char *str, int len);
 #define FIRST(...) __VA_OPT__(FIRST_UNCHECKED(__VA_ARGS__))
 #define ARGS_FROM_FIRST_UNCHECKED(first, ...) __VA_OPT__(, __VA_ARGS__)
 #define ARGS_FROM_FIRST(...) __VA_OPT__(ARGS_FROM_FIRST_UNCHECKED(__VA_ARGS__))
+
+#if 0
 #define BACKTRACE(...)                                                                              \
         do {                                                                                        \
                 printf(COLOR(FG(BLACK)) "[BACKTRACE] %s(" FIRST(__VA_ARGS__) ")" COLOR(RESET) "\n", \
                        __func__ ARGS_FROM_FIRST(__VA_ARGS__));                                      \
         } while (0)
-
+#else
+#define BACKTRACE(...)
+#endif
 
 #define PUBLIC_API

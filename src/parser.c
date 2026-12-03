@@ -1,5 +1,6 @@
 #include "parser.h"
 #include "helpers.h"
+#include "lexer.h"
 #include <assert.h>
 #include <setjmp.h>
 
@@ -80,6 +81,7 @@ get_table_of_names()
         {                                                                    \
                 Node *node = calloc(1, sizeof(Node));                        \
                 node->type = upper;                                          \
+                ASSIGNMENTS_FROM_PARAMS(upper, lower, __VA_ARGS__);          \
                 return node;                                                 \
         }
 
@@ -92,11 +94,10 @@ compiler_stmt_get_pogram(Lex_Loc loc, Node **result)
         BACKTRACE("loc (%d:%d) node %p", loc.number_of.line, loc.number_of.offset, result);
         *result = node_new_program((Node_List) { 0 });
 
-        // Weirdest while condition ever: I have to rewrite this
-        Node *next = NULL;
-        while ((loc = compiler_stmt_get_declaration(loc, &next), next)) {
+        Node *next;
+        while (!lexer_match_type(loc, END_OF_FILE, NULL)) {
+                loc = compiler_stmt_get_declaration(loc, &next);
                 da_append(&(*result)->as.program.stmts, MEMDUP(*next));
-                next = NULL;
         }
         return loc;
 }
@@ -214,6 +215,7 @@ compiler_stmt_get_exprstmt(Lex_Loc loc, Node **result)
         if (!expr) {
                 panic("Expected expression but something goes wrong. Error no yet implemented\n");
         }
+
         *result = node_new_exprstmt(expr);
 
         Lexeme lex;
@@ -249,19 +251,26 @@ compiler_stmt_get_block(Lex_Loc loc, Node **result)
 #define SELF(...) parser_print_ast(__VA_ARGS__)
 
 void
-parser_print_ast(Node *root)
+parser_print_ast(Node *self)
 {
         static int indent  = 0;
         static int ind_inc = 2;
-        if (root == NULL) return;
+        if (self == NULL) return;
 
-        switch (root->type) {
+        switch (self->type) {
         case STMT_PROGRAM:
-                printf($I "[PROGRAM]", $S);
-                da_foreach(stmt, root->as.program.stmts)
+                printf($I "[PROGRAM]\n", $S);
+                da_foreach(stmt, self->as.program.stmts)
                 {
                         NEST(SELF(*stmt));
                 }
+                break;
+
+        case STMT_EXPRSTMT:
+                printf($I "[EXPR STMT]\n", $S);
+                NEST(printf($I, $S);
+                     expr_print(self->as.exprstmt.value));
+                putchar('\n');
                 break;
 
         case STMT_VARDECL:
@@ -271,13 +280,12 @@ parser_print_ast(Node *root)
         case STMT_IF:
         case STMT_RETURN:
         case STMT_ASSERT:
-        case STMT_EXPRSTMT:
         case STMT_BLOCK:
         case NODE_NOT_ASSIGNED:
         case NODE_INVALID:
         default:
                 panic("Branch %s not implemented\n",
-                      parser_node_type_repr(root->type));
+                      parser_node_type_repr(self->type));
         }
 }
 

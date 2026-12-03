@@ -1,5 +1,7 @@
 #include "expr.h"
 #include "colors.h"
+#include "lexer.h"
+#include <assert.h>
 #include <setjmp.h>
 
 extern jmp_buf error_buf;
@@ -9,6 +11,7 @@ extern jmp_buf error_buf;
         {                                                                    \
                 Expr *expr = calloc(1, sizeof(Expr));                        \
                 expr->type = upper;                                          \
+                EXPR_ASSIGNMENTS_FROM_PARAMS(upper, lower, __VA_ARGS__);     \
                 return expr;                                                 \
         }
 
@@ -43,6 +46,7 @@ static Lex_Loc expr_get_literal(Lex_Loc loc, Expr **result);
 Lex_Loc
 parser_get_expr(Lex_Loc loc, Expr **result)
 {
+        *result = NULL;
         BACKTRACE("loc (%d:%d), result %p", loc.number_of.line, loc.number_of.offset, result);
         return expr_get_assignment(loc, result);
 }
@@ -213,7 +217,6 @@ expr_get_literal(Lex_Loc loc, Expr **result)
             lexer_consume_if_match_type(&loc, FALSE, &lex) ||
             lexer_consume_if_match_type(&loc, TRUE, &lex) ||
             lexer_consume_if_match_type(&loc, IDENTIFIER, &lex)) {
-                printf("Expression looks like a literal! (len %d) %.*s\n", lex.length, lex.length, lex.location.ptr_to.lexeme);
                 *result = expr_new_literal(lex);
                 return loc;
         }
@@ -221,4 +224,34 @@ expr_get_literal(Lex_Loc loc, Expr **result)
         error("Expected an expression, but this doesn't look like one:\n");
         lexer_report_loc(loc, 1);
         return loc;
+}
+
+void
+expr_print(Expr *self)
+{
+        if (self == NULL) return;
+        switch (self->type) {
+        case LITERAL:
+                fprintf(stdout, "LITERAL '%.*s' %s",
+                        self->as.literal.value.length,
+                        self->as.literal.value.location.ptr_to.lexeme,
+                        lexer_lexeme_type_repr(self->as.literal.value.type));
+                break;
+
+        case ASSIGNMENT:
+        case ANDEXPR:
+        case OREXPR:
+        case EQUALITY:
+        case COMPARISON:
+        case TERM:
+        case FACTOR:
+        case UNARY:
+        case CALL:
+        case GROUP:
+        case EXPR_NOT_ASSIGNED:
+        case EXPR_INVALID:
+        default:
+                panic("Branch %s not implemented\n",
+                      parser_expr_type_repr(self->type));
+        }
 }

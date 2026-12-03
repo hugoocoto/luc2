@@ -6,8 +6,6 @@
 
 typedef struct Expr Expr;
 
-Lex_Loc parser_get_expr(Lex_Loc loc, Expr **result);
-
 #define LIST_OF_EXPRESSIONS(X)    \
         X(ASSIGNMENT, assignment) \
         X(ANDEXPR, andexpr)       \
@@ -44,6 +42,12 @@ Lex_Loc parser_get_expr(Lex_Loc loc, Expr **result);
         __VA_OPT__(, OBSTRUCT(FUNCTION_PARAMS_INDIRECT)()(__VA_ARGS__))
 #define FUNCTION_PARAMS_INDIRECT() FUNCTION_PARAMS_INNER
 
+#define EXPR_ASSIGNMENTS_FROM_PARAMS(u, l, ...) __VA_OPT__(EVAL(EXPR_ASSIGNMENTS_FROM_PARAMS_INNER(u, l, __VA_ARGS__)))
+#define EXPR_ASSIGNMENTS_FROM_PARAMS_INNER(u, l, a, b, ...)                          \
+        expr->as.l.b = b; /* in the future maybe I want to remove the unused skip */ \
+        __VA_OPT__(OBSTRUCT(EXPR_ASSIGNMENTS_FROM_PARAMS_INDIRECT)()(u, l, __VA_ARGS__))
+#define EXPR_ASSIGNMENTS_FROM_PARAMS_INDIRECT() EXPR_ASSIGNMENTS_FROM_PARAMS_INNER
+
 #define LOE_NAME_TO_SWITCH_CASE_THEN_REPR(...) \
         case LOE_GET_NAME(__VA_ARGS__): return LOE_GET_NAME_AS_STR(__VA_ARGS__);
 
@@ -55,7 +59,13 @@ typedef enum Expr_Type {
 
 struct Expr {
         Expr_Type type;
-        LIST_OF_EXPRESSIONS(LOE_TO_STRUCT_OF_PARAMS)
+        union {
+                LIST_OF_EXPRESSIONS(LOE_TO_STRUCT_OF_PARAMS)
+        } as;
 };
+
+Lex_Loc parser_get_expr(Lex_Loc loc, Expr **result);
+void expr_print(Expr *);
+char *parser_expr_type_repr(Expr_Type t);
 
 #endif // !EXPR_H_

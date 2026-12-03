@@ -44,6 +44,12 @@ typedef DA(struct Node *) Node_List;
         __VA_OPT__(, OBSTRUCT(FUNCTION_PARAMS_INDIRECT)()(__VA_ARGS__))
 #define FUNCTION_PARAMS_INDIRECT() FUNCTION_PARAMS_INNER
 
+#define ASSIGNMENTS_FROM_PARAMS(u, l, ...) __VA_OPT__(EVAL(ASSIGNMENTS_FROM_PARAMS_INNER(u, l, __VA_ARGS__)))
+#define ASSIGNMENTS_FROM_PARAMS_INNER(u, l, a, b, ...)                               \
+        node->as.l.b = b; /* in the future maybe I want to remove the unused skip */ \
+        __VA_OPT__(OBSTRUCT(ASSIGNMENTS_FROM_PARAMS_INDIRECT)()(u, l, __VA_ARGS__))
+#define ASSIGNMENTS_FROM_PARAMS_INDIRECT() ASSIGNMENTS_FROM_PARAMS_INNER
+
 #define LON_NAME_TO_SWITCH_CASE_THEN_REPR(...) \
         case LON_GET_NAME(__VA_ARGS__): return LON_GET_NAME_AS_STR(__VA_ARGS__);
 

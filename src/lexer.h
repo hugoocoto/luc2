@@ -30,8 +30,8 @@
         X(LESS_EQUAL, "<=")                         \
         X(IDENTIFIER, "[a-zA-Z_][a-zA-Z_0-9]*")     \
         X(STRING, "\"([^\"]|\\\")*\"")              \
-        X(INTEGER, "[0-9]+")                        \
         X(DECIMAL, "([0-9]+\\.[0-9]*)|(\\.[0-9]+)") \
+        X(INTEGER, "[0-9]+")                        \
         X(AND, "(and)|(\\&\\&)")                    \
         X(CLASS, "class")                           \
         X(ELSE, "else")                             \
@@ -60,7 +60,7 @@
 // getters
 #define LOL_GET_NAME(name, ...) name
 #define LOL_GET_NAME_AS_STR(name, ...) #name
-#define LOL_GET_REGEX(name, regex, ...) "^" regex
+#define LOL_GET_REGEX(name, regex, ...) "^(" regex ")"
 
 // this are x-macro-macros that uses the getters
 #define LOL_NAME_TO_SWITCH_CASE_THEN_REPR(...) \
@@ -111,7 +111,7 @@ bool lexer_match_type(Lex_Loc loc, Lex_Type type, Lexeme __nullable *lex);
 Lexeme lexer_expect_consume_and_get(Lex_Loc *loc, Lex_Type type, jmp_buf jmpbuf, int jmpval);
 
 void lexer_print_lexeme(Lexeme);
-char *lexer_print_lexeme_type(Lex_Type);
 void lexer_report_loc(Lex_Loc loc, int underline_chars);
+char *lexer_lexeme_type_repr(Lex_Type t);
 
 #endif // !LEXER_H_

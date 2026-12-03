@@ -22,7 +22,7 @@ main(__unused int argc, __unused char **argv)
 
 #else
         __unused Node *root = parser_start(loc, NULL);
-        // parser_print_ast(root);
+        parser_print_ast(root);
 
 #endif
         free(file_contents);
