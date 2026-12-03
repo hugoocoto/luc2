@@ -196,7 +196,7 @@ lexer_expect_consume_and_get(Lex_Loc *loc, Lex_Type expected, jmp_buf jmpbuf, in
         Lexeme l = lexer_get_and_consume(loc);
         if (l.type == expected) return l;
 
-        printf("Error: expected %s but %s found\n", lexer_lexeme_type_repr(expected), lexer_lexeme_type_repr(l.type));
+        error("expected %s but %s found\n", lexer_lexeme_type_repr(expected), lexer_lexeme_type_repr(l.type));
         lexer_report_loc(l.location, l.length);
         longjmp(jmpbuf, jmpval);
 }

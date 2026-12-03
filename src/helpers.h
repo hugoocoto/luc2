@@ -1,10 +1,14 @@
+#include "colors.h"
 #include <setjmp.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#define printf(fmt, ...) fprintf(stdout, "[" __FILE__ ":%-3d] " fmt, __LINE__, ##__VA_ARGS__)
+#define printf(fmt, ...) fprintf(stdout, COLOR(FG(BLACK)) "[" __FILE__ ":%-3d] " COLOR(RESET) fmt, __LINE__, ##__VA_ARGS__)
+
+#define error(fmt, ...) printf(COLOR(FG(RED), BOLD) "Error" fmt COLOR(RESET), ##__VA_ARGS__)
+#define warning(fmt, ...) printf(COLOR(FG(YELLOW)) fmt COLOR(RESET), ##__VA_ARGS__)
 
 char *format(const char *fmt, ...);
 char *read_entire_file(const char *path);
@@ -32,15 +36,15 @@ const char *str_to_cstr(const char *str, int len);
 #define __nullable
 
 // panic() macro - print and exit
-#define panic(fmt, ...)                                                                   \
-        do {                                                                              \
-                fprintf(stderr, "%s:%d: panic: " fmt, __FILE__, __LINE__, ##__VA_ARGS__); \
-                abort();                                                                  \
+#define panic(fmt, ...)                                                                                                     \
+        do {                                                                                                                \
+                fprintf(stderr, COLOR(FG(RED), BOLD) "%s:%d: panic: " fmt COLOR(RESET), __FILE__, __LINE__, ##__VA_ARGS__); \
+                abort();                                                                                                    \
         } while (0)
 
-#define DBG(var, fmt)                                                \
-        do {                                                         \
-                fprintf(stderr, "[DBG] %s == " fmt "\n", #var, var); \
+#define DBG(var, fmt)                                                                               \
+        do {                                                                                        \
+                fprintf(stderr, COLOR(FG(YELLOW)) "[DBG] %s == " fmt COLOR(RESET) "\n", #var, var); \
         } while (0)
 
 #define MIN(a, b) ({               \
@@ -157,10 +161,10 @@ const char *str_to_cstr(const char *str, int len);
 #define FIRST(...) __VA_OPT__(FIRST_UNCHECKED(__VA_ARGS__))
 #define ARGS_FROM_FIRST_UNCHECKED(first, ...) __VA_OPT__(, __VA_ARGS__)
 #define ARGS_FROM_FIRST(...) __VA_OPT__(ARGS_FROM_FIRST_UNCHECKED(__VA_ARGS__))
-#define BACKTRACE(...)                                             \
-        do {                                                       \
-                printf("[BACKTRACE] %s(" FIRST(__VA_ARGS__) ")\n", \
-                       __func__ ARGS_FROM_FIRST(__VA_ARGS__));     \
+#define BACKTRACE(...)                                                                              \
+        do {                                                                                        \
+                printf(COLOR(FG(BLACK)) "[BACKTRACE] %s(" FIRST(__VA_ARGS__) ")" COLOR(RESET) "\n", \
+                       __func__ ARGS_FROM_FIRST(__VA_ARGS__));                                      \
         } while (0)
 
 

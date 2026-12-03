@@ -1,6 +1,5 @@
-#include "compiler.h"
 #include "helpers.h"
-#include "lexer.h"
+#include "parser.h"
 
 #include <assert.h>
 #include <stdarg.h>
