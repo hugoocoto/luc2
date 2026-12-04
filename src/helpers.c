@@ -8,7 +8,7 @@ const char *
 str_to_cstr(const char *str, int len)
 {
         // I hope malloc doesn't fail
-        return memcpy(malloc(len + 1), str, len);
+        return memcpy(calloc(1, len + 1), str, len);
 }
 
 char *

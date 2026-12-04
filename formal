@@ -16,7 +16,7 @@
 STATEMENTS
 ----------
 
-- pogram -> declaration* EOF
+- program -> declaration* EOF
 - declaration -> vardecl | funcdecl | stmt
 - vardecl -> "var" IDENTIFIER ("=" expr)? ";"
 - funcdecl -> "fun" IDENTIFIER "(" expr? ("," expr)* ")" block

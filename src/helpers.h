@@ -7,8 +7,8 @@
 
 #define printf(fmt, ...) fprintf(stdout, COLOR(FG(BLACK)) "[" __FILE__ ":%-3d] " COLOR(RESET) fmt, __LINE__, ##__VA_ARGS__)
 
-#define error(fmt, ...) printf(COLOR(FG(RED), BOLD) "Error" fmt COLOR(RESET), ##__VA_ARGS__)
-#define warning(fmt, ...) printf(COLOR(FG(YELLOW)) fmt COLOR(RESET), ##__VA_ARGS__)
+#define error(fmt, ...) printf(COLOR(FG(RED), BOLD) "Error: " fmt COLOR(RESET), ##__VA_ARGS__)
+#define warning(fmt, ...) printf(COLOR(FG(YELLOW)) "Warning: " fmt COLOR(RESET), ##__VA_ARGS__)
 
 char *format(const char *fmt, ...);
 char *read_entire_file(const char *path);
@@ -42,9 +42,9 @@ const char *str_to_cstr(const char *str, int len);
                 abort();                                                                                                    \
         } while (0)
 
-#define DBG(var, fmt)                                                                               \
-        do {                                                                                        \
-                fprintf(stderr, COLOR(FG(YELLOW)) "[DBG] %s == " fmt COLOR(RESET) "\n", #var, var); \
+#define DBG(var, fmt)                                                                           \
+        do {                                                                                    \
+                printf(COLOR(FG(YELLOW)) "[DBG] %s == '" fmt "'" COLOR(RESET) "\n", #var, var); \
         } while (0)
 
 #define MIN(a, b) ({               \

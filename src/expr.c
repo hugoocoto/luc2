@@ -56,12 +56,22 @@ static Lex_Loc
 expr_get_assignment(Lex_Loc loc, Expr **result)
 {
         BACKTRACE("loc (%d:%d), result %p", loc.number_of.line, loc.number_of.offset, result);
-        Lexeme lex;
-        if (lexer_consume_if_match_type(&loc, IDENTIFIER, &lex)) {
-                lexer_expect_consume_and_get(&loc, EQUAL, error_buf, 1);
-                panic("Whatever, assignment not yet implemented\n");
+        Lexeme lhs;
+        Expr *rhs    = NULL;
+        Lex_Loc loc0 = loc;
+        if (lexer_consume_if_match_type(&loc, IDENTIFIER, &lhs)) {
+                if (!lexer_consume_if_match_type(&loc, EQUAL, NULL)) {
+                        // start with IDENTIFIER but has no EQUAL
+                        return expr_get_andexpr(loc0, result);
+                }
+                loc = parser_get_expr(loc, &rhs);
+                if (rhs == NULL) {
+                        panic("Not sure why after a = is there something that is not an expression\n");
+                        return expr_get_andexpr(loc0, result);
+                }
+                *result = expr_new_assignment(lhs, rhs);
+                return loc;
         }
-
         return expr_get_andexpr(loc, result);
 }
 
@@ -70,12 +80,14 @@ static Lex_Loc
 expr_get_andexpr(Lex_Loc loc, Expr **result)
 {
         BACKTRACE("loc (%d:%d), result %p", loc.number_of.line, loc.number_of.offset, result);
-        loc = expr_get_orexpr(loc, result);
-
         Lexeme lex;
+        Expr *rhs = NULL;
+        loc       = expr_get_orexpr(loc, result);
         if (lexer_consume_if_match_type(&loc, AND, &lex)) {
-                loc = expr_get_andexpr(loc, result);
-                panic("Whatever, and expression not yet implemented\n");
+                loc = expr_get_andexpr(loc, &rhs);
+                if (rhs == NULL) panic("Wha Wha Wha... Your program crashed the compiler\n");
+                *result = expr_new_andexpr(*result, rhs);
+                return loc;
         }
 
         return loc;
@@ -89,9 +101,11 @@ expr_get_orexpr(Lex_Loc loc, Expr **result)
         loc = expr_get_equality(loc, result);
 
         Lexeme lex;
+        Expr *rhs = NULL;
         if (lexer_consume_if_match_type(&loc, OR, &lex)) {
-                loc = expr_get_orexpr(loc, result);
-                panic("Whatever, or expression not yet implemented\n");
+                loc = expr_get_orexpr(loc, &rhs);
+                if (rhs == NULL) panic("xx\n");
+                *result = expr_new_orexpr(*result, rhs);
         }
 
         return loc;
@@ -102,13 +116,19 @@ static Lex_Loc
 expr_get_equality(Lex_Loc loc, Expr **result)
 {
         BACKTRACE("loc (%d:%d), result %p", loc.number_of.line, loc.number_of.offset, result);
-        loc = expr_get_comparison(loc, result);
 
         Lexeme lex;
+        Expr *rhs = NULL;
+
+        loc = expr_get_comparison(loc, result);
+
         while (lexer_consume_if_match_type(&loc, EQUAL_EQUAL, &lex) ||
                lexer_consume_if_match_type(&loc, BANG_EQUAL, &lex)) {
-                loc = expr_get_comparison(loc, result);
-                panic("Whatever, eq/neq expression not yet implemented\n");
+                loc = expr_get_comparison(loc, &rhs);
+                if (rhs == NULL) panic("fuac\n");
+                // is this correct? Maybe not but unsure. I don't want to think
+                // at this time on the night.
+                *result = expr_new_equality(lex, *result, rhs);
         }
         return loc;
 }
@@ -121,17 +141,19 @@ expr_get_comparison(Lex_Loc loc, Expr **result)
         loc = expr_get_term(loc, result);
 
         Lexeme lex;
+        Expr *rhs = NULL;
         while (lexer_consume_if_match_type(&loc, GREATER, &lex) ||
                lexer_consume_if_match_type(&loc, GREATER_EQUAL, &lex) ||
                lexer_consume_if_match_type(&loc, LESS, &lex) ||
                lexer_consume_if_match_type(&loc, LESS_EQUAL, &lex)) {
-                loc = expr_get_term(loc, result);
-                panic("Whatever, comparison expression not yet implemented\n");
+                loc = expr_get_comparison(loc, &rhs);
+                if (rhs == NULL) panic("fuac\n");
+                *result = expr_new_comparison(lex, *result, rhs);
         }
         return loc;
 }
 
-// - term -> factor (("-" | "+") factor)*
+// - term -> factor (("-" | "+") term)*
 static Lex_Loc
 expr_get_term(Lex_Loc loc, Expr **result)
 {
@@ -139,15 +161,18 @@ expr_get_term(Lex_Loc loc, Expr **result)
         loc = expr_get_factor(loc, result);
 
         Lexeme lex;
+        Expr *rhs = NULL;
         while (lexer_consume_if_match_type(&loc, MINUS, &lex) ||
                lexer_consume_if_match_type(&loc, PLUS, &lex)) {
-                loc = expr_get_factor(loc, result);
-                panic("Whatever, minus/plus expression not yet implemented\n");
+                loc = expr_get_term(loc, &rhs);
+                if (rhs == NULL) panic("minus/plus expression not followed by factor or derived\n");
+                *result = expr_new_term(lex, *result, rhs);
+                return loc;
         }
         return loc;
 }
 
-// - factor -> unary (("/" | "\*") unary)*
+// - factor -> unary (("/" | "*") factor)*
 static Lex_Loc
 expr_get_factor(Lex_Loc loc, Expr **result)
 {
@@ -155,10 +180,13 @@ expr_get_factor(Lex_Loc loc, Expr **result)
         loc = expr_get_unary(loc, result);
 
         Lexeme lex;
+        Expr *rhs = NULL;
         while (lexer_consume_if_match_type(&loc, SLASH, &lex) ||
                lexer_consume_if_match_type(&loc, STAR, &lex)) {
-                loc = expr_get_unary(loc, result);
-                panic("Whatever, slash/star expression not yet implemented\n");
+                loc = expr_get_factor(loc, &rhs);
+                if (rhs == NULL) panic("slash/star expression not followed by factor or derived\n");
+                *result = expr_new_factor(lex, *result, rhs);
+                return loc;
         }
         return loc;
 }
@@ -172,7 +200,9 @@ expr_get_unary(Lex_Loc loc, Expr **result)
         if (lexer_consume_if_match_type(&loc, BANG, &lex) ||
             lexer_consume_if_match_type(&loc, MINUS, &lex)) {
                 loc = expr_get_unary(loc, result);
-                panic("Whatever, unary expression not yet implemented\n");
+                if (*result == NULL) panic("slash/star expression not followed by factor or derived\n");
+                *result = expr_new_unary(lex, *result);
+                return loc;
         }
         return expr_get_call(loc, result);
 }
@@ -199,8 +229,10 @@ expr_get_group(Lex_Loc loc, Expr **result)
         Lexeme lex;
         if (lexer_consume_if_match_type(&loc, LPARENT, &lex)) {
                 loc = parser_get_expr(loc, result);
+                if (*result == NULL) panic("Empty group expression not implemented\n");
                 lexer_expect_consume_and_get(&loc, RPARENT, error_buf, 1);
-                panic("Whatever, group expression not yet implemented\n");
+                *result = expr_new_group(*result);
+                return loc;
         }
         return expr_get_literal(loc, result);
 }
@@ -221,10 +253,11 @@ expr_get_literal(Lex_Loc loc, Expr **result)
                 return loc;
         }
 
-        error("Expected an expression, but this doesn't look like one:\n");
-        lexer_report_loc(loc, 1);
         return loc;
 }
+
+#define OPEN(x, ...) fprintf(stdout, COLOR(FG(BLUE)) x COLOR(RESET) "( ", ##__VA_ARGS__);
+#define CLOSE() fprintf(stdout, " )");
 
 void
 expr_print(Expr *self)
@@ -232,20 +265,74 @@ expr_print(Expr *self)
         if (self == NULL) return;
         switch (self->type) {
         case LITERAL:
-                fprintf(stdout, "LITERAL '%.*s' %s",
+                OPEN("%s", lexer_lexeme_type_repr(self->as.literal.value.type));
+                fprintf(stdout, COLOR(FG(RED)) "%.*s" COLOR(RESET),
                         self->as.literal.value.length,
-                        self->as.literal.value.location.ptr_to.lexeme,
-                        lexer_lexeme_type_repr(self->as.literal.value.type));
+                        self->as.literal.value.location.ptr_to.lexeme);
+                CLOSE();
+                break;
+
+        case FACTOR:
+                OPEN("FACTOR");
+                expr_print(self->as.factor.lhs);
+                fprintf(stdout, " %.*s ", self->as.factor.op.length,
+                        self->as.factor.op.location.ptr_to.lexeme);
+                expr_print(self->as.factor.rhs);
+                CLOSE();
+                break;
+
+        case TERM:
+                OPEN("TERM");
+                expr_print(self->as.term.lhs);
+                fprintf(stdout, " %.*s ", self->as.term.op.length,
+                        self->as.term.op.location.ptr_to.lexeme);
+                expr_print(self->as.term.rhs);
+                CLOSE();
+                break;
+
+        case UNARY:
+                OPEN("UNARY");
+                fprintf(stdout, "%.*s ", self->as.unary.op.length,
+                        self->as.unary.op.location.ptr_to.lexeme);
+                expr_print(self->as.unary.rhs);
+                CLOSE();
+                break;
+
+        case EQUALITY:
+                OPEN("EQUALITY");
+                expr_print(self->as.equality.lhs);
+                fprintf(stdout, " %.*s ", self->as.equality.op.length,
+                        self->as.equality.op.location.ptr_to.lexeme);
+                expr_print(self->as.equality.rhs);
+                CLOSE();
+                break;
+
+        case COMPARISON:
+                OPEN("COMPARISON");
+                expr_print(self->as.comparison.lhs);
+                fprintf(stdout, " %.*s ", self->as.comparison.op.length,
+                        self->as.comparison.op.location.ptr_to.lexeme);
+                expr_print(self->as.comparison.rhs);
+                CLOSE();
+                break;
+
+        case ANDEXPR:
+                OPEN("ANDEXPR");
+                expr_print(self->as.andexpr.lhs);
+                fprintf(stdout, " AND ");
+                expr_print(self->as.andexpr.rhs);
+                CLOSE();
+                break;
+
+        case OREXPR:
+                OPEN("OREXPR");
+                expr_print(self->as.orexpr.lhs);
+                fprintf(stdout, " OR ");
+                expr_print(self->as.orexpr.rhs);
+                CLOSE();
                 break;
 
         case ASSIGNMENT:
-        case ANDEXPR:
-        case OREXPR:
-        case EQUALITY:
-        case COMPARISON:
-        case TERM:
-        case FACTOR:
-        case UNARY:
         case CALL:
         case GROUP:
         case EXPR_NOT_ASSIGNED:

@@ -30,7 +30,7 @@ static Lex_Loc compiler_stmt_get_stmt(Lex_Loc loc, Node **result);
 static Lex_Loc compiler_stmt_get_funcdecl(Lex_Loc loc, Node **result);
 static Lex_Loc compiler_stmt_get_vardecl(Lex_Loc loc, Node **result);
 static Lex_Loc compiler_stmt_get_declaration(Lex_Loc loc, Node **result);
-static Lex_Loc compiler_stmt_get_pogram(Lex_Loc loc, Node **result);
+static Lex_Loc compiler_stmt_get_program(Lex_Loc loc, Node **result);
 
 void
 report_error(Lex_Loc loc)
@@ -87,16 +87,21 @@ get_table_of_names()
 
 LIST_OF_NODES(LON_DEFINE_NODE_NEW_BY_TYPE)
 
-// pogram -> declaration* EOF
+// program -> declaration* EOF
 Lex_Loc
-compiler_stmt_get_pogram(Lex_Loc loc, Node **result)
+compiler_stmt_get_program(Lex_Loc loc, Node **result)
 {
         BACKTRACE("loc (%d:%d) node %p", loc.number_of.line, loc.number_of.offset, result);
-        *result = node_new_program((Node_List) { 0 });
-
         Node *next;
+
+        *result = node_new_program((Node_List) { 0 });
         while (!lexer_match_type(loc, END_OF_FILE, NULL)) {
-                loc = compiler_stmt_get_declaration(loc, &next);
+                next = NULL;
+                loc  = compiler_stmt_get_declaration(loc, &next);
+                if (next == NULL) {
+                        // for example leading semicolons
+                        continue;
+                }
                 da_append(&(*result)->as.program.stmts, MEMDUP(*next));
         }
         return loc;
@@ -107,11 +112,11 @@ Lex_Loc
 compiler_stmt_get_declaration(Lex_Loc loc, Node **result)
 {
         BACKTRACE("loc (%d:%d) node %p", loc.number_of.line, loc.number_of.offset, result);
-        *result = NULL;
         if ((loc = compiler_stmt_get_vardecl(loc, result), !*result) &&
             (loc = compiler_stmt_get_funcdecl(loc, result), !*result) &&
-            (loc = compiler_stmt_get_stmt(loc, result), !*result))
-                report_error(loc);
+            (loc = compiler_stmt_get_stmt(loc, result), !*result)) {
+                ;
+        }
 
         return loc;
 }
@@ -124,6 +129,7 @@ compiler_stmt_get_vardecl(Lex_Loc loc, Node **result)
         BACKTRACE("loc (%d:%d) node %p", loc.number_of.line, loc.number_of.offset, result);
         Lexeme lex;
         Lex_Loc loc0 = loc; // loc at start
+
         if (!lexer_consume_if_match_type(&loc, IDENTIFIER, &lex)) return loc0;
         const char *type = str_to_cstr(lex.location.ptr_to.lexeme, lex.length);
 
@@ -139,6 +145,8 @@ compiler_stmt_get_vardecl(Lex_Loc loc, Node **result)
                 panic("Type '%s' does not exist error! No yet implemented\n", type);
         }
 
+        DBG(type, "%s");
+        DBG(name, "%s");
         symbol_declare(get_table_of_names(), name, type);
 
         if (lexer_consume_if_match_type(&loc, EQUAL, NULL)) {
@@ -151,56 +159,53 @@ compiler_stmt_get_vardecl(Lex_Loc loc, Node **result)
 
 // funcdecl -> IDENTIFIER IDENTIFIER "(" expr? ("," expr)* ")" block
 Lex_Loc
-compiler_stmt_get_funcdecl(Lex_Loc loc, Node **result)
+compiler_stmt_get_funcdecl(Lex_Loc loc, __unused Node **result)
 {
         BACKTRACE("loc (%d:%d) node %p", loc.number_of.line, loc.number_of.offset, result);
-        *result = NULL;
         return loc;
         __unused Node *n = node_new_funcdecl();
 }
 
-// stmt -> block | assert | exprstmt | if | return
+// stmt -> block | assert | exprstmt | if | return | ';'
 Lex_Loc
 compiler_stmt_get_stmt(Lex_Loc loc, Node **result)
 {
         BACKTRACE("loc (%d:%d) node %p", loc.number_of.line, loc.number_of.offset, result);
-        *result = NULL;
         if ((loc = compiler_stmt_get_block(loc, result), !*result) &&
             (loc = compiler_stmt_get_assert(loc, result), !*result) &&
             (loc = compiler_stmt_get_exprstmt(loc, result), !*result) &&
             (loc = compiler_stmt_get_if(loc, result), !*result) &&
-            (loc = compiler_stmt_get_return(loc, result), !*result)) {
-                report_error(loc);
+            (loc = compiler_stmt_get_return(loc, result), !*result) &&
+            lexer_consume_if_match_type(&loc, SEMICOLON, NULL)) {
+                warning("EMPTY STMT\n");
+                ;
         }
         return loc;
 }
 
 // if -> "if" "(" expr ")" declaration ("else" declaration)?
 Lex_Loc
-compiler_stmt_get_if(Lex_Loc loc, Node **result)
+compiler_stmt_get_if(Lex_Loc loc, __unused Node **result)
 {
         BACKTRACE("loc (%d:%d) node %p", loc.number_of.line, loc.number_of.offset, result);
-        *result = NULL;
         return loc;
         __unused Node *n = node_new_if();
 }
 
 // return -> "return" expr ";"
 Lex_Loc
-compiler_stmt_get_return(Lex_Loc loc, Node **result)
+compiler_stmt_get_return(Lex_Loc loc, __unused Node **result)
 {
         BACKTRACE("loc (%d:%d) node %p", loc.number_of.line, loc.number_of.offset, result);
-        *result = NULL;
         return loc;
         __unused Node *n = node_new_return();
 }
 
 // assert -> "assert" expr ";"
 Lex_Loc
-compiler_stmt_get_assert(Lex_Loc loc, Node **result)
+compiler_stmt_get_assert(Lex_Loc loc, __unused Node **result)
 {
         BACKTRACE("loc (%d:%d) node %p", loc.number_of.line, loc.number_of.offset, result);
-        *result = NULL;
         return loc;
         __unused Node *n = node_new_assert();
 }
@@ -211,9 +216,11 @@ compiler_stmt_get_exprstmt(Lex_Loc loc, Node **result)
 {
         BACKTRACE("loc (%d:%d) node %p", loc.number_of.line, loc.number_of.offset, result);
         Expr *expr;
+        Lex_Loc loc0 = loc;
+
         loc = parser_get_expr(loc, &expr);
         if (!expr) {
-                panic("Expected expression but something goes wrong. Error no yet implemented\n");
+                return loc0;
         }
 
         *result = node_new_exprstmt(expr);
@@ -229,12 +236,11 @@ compiler_stmt_get_exprstmt(Lex_Loc loc, Node **result)
         return loc;
 }
 
-// block -> "{" (stmt ";")* "}"
+// block -> "{" stmt* "}"
 Lex_Loc
-compiler_stmt_get_block(Lex_Loc loc, Node **result)
+compiler_stmt_get_block(Lex_Loc loc, __unused Node **result)
 {
         BACKTRACE("loc (%d:%d) node %p", loc.number_of.line, loc.number_of.offset, result);
-        *result = NULL;
         return loc;
         __unused Node *n = node_new_block();
 }
@@ -302,11 +308,9 @@ parser_start(Lex_Loc loc, Lex_Loc *end_loc)
         }
 
         Node *root = NULL;
-        if (end_loc) {
-                *end_loc = compiler_stmt_get_pogram(loc, &root);
-        } else {
-                compiler_stmt_get_pogram(loc, &root);
-        }
+
+        loc = compiler_stmt_get_program(loc, &root);
+        if (end_loc) *end_loc = loc;
 
         return root;
 }

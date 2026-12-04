@@ -6,17 +6,17 @@
 
 typedef struct Expr Expr;
 
-#define LIST_OF_EXPRESSIONS(X)    \
-        X(ASSIGNMENT, assignment) \
-        X(ANDEXPR, andexpr)       \
-        X(OREXPR, orexpr)         \
-        X(EQUALITY, equality)     \
-        X(COMPARISON, comparison) \
-        X(TERM, term)             \
-        X(FACTOR, factor)         \
-        X(UNARY, unary)           \
-        X(CALL, call)             \
-        X(GROUP, group)           \
+#define LIST_OF_EXPRESSIONS(X)                                          \
+        X(ASSIGNMENT, assignment, Lexeme, lhs, Expr *, rhs)             \
+        X(ANDEXPR, andexpr, Expr *, lhs, Expr *, rhs)                   \
+        X(OREXPR, orexpr, Expr *, lhs, Expr *, rhs)                     \
+        X(EQUALITY, equality, Lexeme, op, Expr *, lhs, Expr *, rhs)     \
+        X(COMPARISON, comparison, Lexeme, op, Expr *, lhs, Expr *, rhs) \
+        X(TERM, term, Lexeme, op, Expr *, lhs, Expr *, rhs)             \
+        X(FACTOR, factor, Lexeme, op, Expr *, lhs, Expr *, rhs)         \
+        X(UNARY, unary, Lexeme, op, Expr *, rhs)                        \
+        X(CALL, call)                                                   \
+        X(GROUP, group, Expr *, inner)                                  \
         X(LITERAL, literal, Lexeme, value)
 
 // getters

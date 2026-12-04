@@ -5,7 +5,7 @@
 #include <regex.h>
 #include <stdio.h>
 
- char *
+char *
 lexer_lexeme_type_repr(Lex_Type t)
 {
         // I don't use a lookup table because clang formatting breaks when I
@@ -20,13 +20,39 @@ lexer_lexeme_type_repr(Lex_Type t)
 static Lex_Loc
 lex_avance(Lex_Loc loc, int len)
 {
-        assert(len > 0);
+        if (len == 0) return loc;
+
+        while (true) {
+                char current_char = *loc.ptr_to.lexeme;
+                assert(current_char == loc.ptr_to.line[loc.number_of.offset]);
+
+                if (current_char == '\n') {
+                        // avance by 1 char and jump to the new line
+                        loc.ptr_to.line += loc.number_of.offset + 1;
+                        loc.ptr_to.lexeme = loc.ptr_to.line;
+                        loc.number_of.line += 1;
+                        loc.number_of.offset = 0;
+                        continue;
+                }
+
+                if (isspace(current_char)) {
+                        // avance by 1 char
+                        loc.ptr_to.lexeme += 1;
+                        loc.number_of.offset += 1;
+                        continue;
+                }
+
+                // assert(current_char != 0);
+                // assert(current_char != EOF);
+                break;
+        }
         /* avance by 1 char */
         loc.ptr_to.lexeme += len;
         loc.number_of.offset += len;
 
         while (true) {
-                char current_char = loc.ptr_to.line[loc.number_of.offset];
+                char current_char = *loc.ptr_to.lexeme;
+                assert(current_char == loc.ptr_to.line[loc.number_of.offset]);
 
                 if (current_char == '\n') {
                         // avance by 1 char and jump to the new line
@@ -90,7 +116,7 @@ loc_is_valid(Lex_Loc loc)
 LIST_OF_LEXEMES(LOL_DEFINE_REGEX_WRAPPERS)
 
 #define LOL_REGEX_MATCH_OR_ELSE(name, ...)                                \
-        if (regex_match(loc.ptr_to.line, name##_get_regex(), &len)) {     \
+        if (regex_match(loc.ptr_to.lexeme, name##_get_regex(), &len)) {   \
                 Lex_Loc current_loc = loc;                                \
                 return LEXEME(.length   = len,                            \
                               .location = current_loc,                    \
@@ -152,39 +178,24 @@ lexer_consume(Lex_Loc *loc)
 Lexeme
 lexer_get(Lex_Loc loc)
 {
-repeat:
         if (!loc_is_valid(loc)) {
                 panic("Invalid location: locators are null\n");
         }
 
         char current_char = loc.ptr_to.line[loc.number_of.offset];
+        if (isspace(current_char)) panic("spaces must be already jumped\n");
 
-        if (current_char == '\n') {
-                // avance by 1 char and jump to the new line
-                loc.ptr_to.line += loc.number_of.offset + 1;
-                loc.ptr_to.lexeme = loc.ptr_to.line;
-                loc.number_of.line += 1;
-                loc.number_of.offset = 0;
-                goto repeat;
-        }
-
-        if (isspace(current_char)) {
-                // avance by 1 char
-                loc.ptr_to.lexeme += 1;
-                loc.number_of.offset += 1;
-                goto repeat;
-        }
 
         int len;
         LIST_OF_LEXEMES(LOL_REGEX_MATCH_OR_ELSE)
 
         // This case is already covered by the regex if END_OF_FILE regex is "$"
         if (current_char == '\0' || current_char == EOF) {
+                panic("This should be already matched\n");
                 return LEXEME(.location = loc,
                               .type     = END_OF_FILE,
                               .length   = 0);
         }
-
 
         lexer_report_loc(loc, 1);
         panic("Lexeme '%c' does not match any type at line %d, offset %d\n",
@@ -196,7 +207,6 @@ lexer_get_and_consume(Lex_Loc *loc)
 {
         Lexeme lex = lexer_get(*loc);
         *loc       = lex_avance(lex.location, lex.length);
-        assert(*loc->ptr_to.lexeme != 0);
         return lex;
 }
 
@@ -220,11 +230,11 @@ lexer_match_type(Lex_Loc loc, Lex_Type type, Lexeme __nullable *lex)
 }
 
 PUBLIC_API bool
-lexer_consume_if_match_type(__unused Lex_Loc *loc, __unused Lex_Type type, Lexeme __nullable *lex)
+lexer_consume_if_match_type(Lex_Loc *loc, Lex_Type type, Lexeme __nullable *lex)
 {
         Lexeme l;
         if (lexer_match_type(*loc, type, &l)) {
-                *lex = l;
+                if (lex) *lex = l;
                 *loc = lex_avance(l.location, l.length);
                 return true;
         }
