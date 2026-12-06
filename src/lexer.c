@@ -5,18 +5,6 @@
 #include <regex.h>
 #include <stdio.h>
 
-char *
-lexer_lexeme_type_repr(Lex_Type t)
-{
-        // I don't use a lookup table because clang formatting breaks when I
-        // define the X macro for each element of the table (the [XXX] = "YYY",)
-        switch (t) {
-                LIST_OF_LEXEMES(LOL_NAME_TO_SWITCH_CASE_THEN_REPR)
-        default:
-                panic("Unknown token type %d\n", t);
-        }
-}
-
 static Lex_Loc
 lex_avance(Lex_Loc loc, int len)
 {
@@ -174,7 +162,7 @@ lexer_report_loc(Lex_Loc loc, int underline_chars)
         puts("");
 }
 
-void
+PUBLIC_API void
 lexer_consume(Lex_Loc *loc)
 {
         Lexeme l = lexer_get(*loc);
@@ -182,7 +170,7 @@ lexer_consume(Lex_Loc *loc)
         assert(*l.location.ptr_to.lexeme != 0);
 }
 
-Lexeme
+PUBLIC_API Lexeme
 lexer_get(Lex_Loc loc)
 {
 again:
@@ -228,17 +216,6 @@ lexer_get_and_consume(Lex_Loc *loc)
         return lex;
 }
 
-PUBLIC_API Lexeme
-lexer_expect_consume_and_get(Lex_Loc *loc, Lex_Type expected, jmp_buf jmpbuf, int jmpval)
-{
-        Lexeme l = lexer_get_and_consume(loc);
-        if (l.type == expected) return l;
-
-        error("expected %s but %s found\n", lexer_lexeme_type_repr(expected), lexer_lexeme_type_repr(l.type));
-        lexer_report_loc(l.location, l.length);
-        longjmp(jmpbuf, jmpval);
-}
-
 PUBLIC_API bool
 lexer_match_type(Lex_Loc loc, Lex_Type type, Lexeme __nullable *lex)
 {
@@ -273,7 +250,7 @@ lexer_start(const char *file_content)
         return loc;
 }
 
-void
+PUBLIC_API void
 lexer_print_lexeme(Lexeme lex)
 {
         printf("[%3d:%-3d] %s: '%.*s' (lenght %d)\n",
@@ -282,4 +259,16 @@ lexer_print_lexeme(Lexeme lex)
                lexer_lexeme_type_repr(lex.type),
                lex.length, lex.location.ptr_to.lexeme,
                lex.length);
+}
+
+PUBLIC_API char *
+lexer_lexeme_type_repr(Lex_Type t)
+{
+        // I don't use a lookup table because clang formatting breaks when I
+        // define the X macro for each element of the table (the [XXX] = "YYY",)
+        switch (t) {
+                LIST_OF_LEXEMES(LOL_NAME_TO_SWITCH_CASE_THEN_REPR)
+        default:
+                panic("Unknown token type %d\n", t);
+        }
 }

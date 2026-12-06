@@ -8,6 +8,13 @@
 #define printf(fmt, ...) fprintf(stdout, COLOR(FG(BLACK)) "[" __FILE__ ":%-3d] " COLOR(RESET) fmt, __LINE__, ##__VA_ARGS__)
 
 #define error(fmt, ...) printf(COLOR(FG(RED), BOLD) "Error: " fmt COLOR(RESET), ##__VA_ARGS__)
+#define verror(fmt, ap)                                 \
+        do {                                            \
+                printf(COLOR(FG(RED), BOLD) "Error: "); \
+                vprintf(fmt, ap);                       \
+                fprintf(stdout, COLOR(RESET));          \
+        } while (0)
+
 #define warning(fmt, ...) printf(COLOR(FG(YELLOW)) "Warning: " fmt COLOR(RESET), ##__VA_ARGS__)
 
 char *format(const char *fmt, ...);

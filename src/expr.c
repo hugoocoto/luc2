@@ -3,8 +3,19 @@
 #include "lexer.h"
 #include <assert.h>
 #include <setjmp.h>
+#include <stdarg.h>
 
-extern jmp_buf error_buf;
+
+_Noreturn void
+raise_expect_expression_error(Lex_Loc loc)
+{
+        extern jmp_buf error_buf;
+        Lexeme lex = lexer_get(loc);
+        error("Expected expression, but '%.*s' found\n",
+              lex.length, lex.location.ptr_to.lexeme);
+        lexer_report_loc(lex.location, lex.length);
+        longjmp(error_buf, 1);
+}
 
 #define LOE_DEFINE_EXPR_NEW_BY_TYPE(upper, lower, ...)                       \
         static __unused Expr *expr_new_##lower(FUNCTION_PARAMS(__VA_ARGS__)) \
@@ -63,11 +74,7 @@ expr_get_assignment(Lex_Loc loc, Expr **result)
                 }
                 loc = parser_get_expr(loc, &rhs);
                 if (rhs == NULL) {
-                        Lexeme lex = lexer_get(loc);
-                        error("Expected expression, but '%.*s' found\n",
-                              lex.length, lex.location.ptr_to.lexeme);
-                        lexer_report_loc(lex.location, lex.length);
-                        longjmp(error_buf, 1);
+                        raise_expect_expression_error(loc);
                 }
                 *result = expr_new_assignment(lhs, rhs);
                 return loc;
@@ -85,11 +92,7 @@ expr_get_andexpr(Lex_Loc loc, Expr **result)
         if (lexer_consume_if_match_type(&loc, AND, &lex)) {
                 loc = expr_get_andexpr(loc, &rhs);
                 if (rhs == NULL) {
-                        Lexeme lex = lexer_get(loc);
-                        error("Expected expression, but '%.*s' found\n",
-                              lex.length, lex.location.ptr_to.lexeme);
-                        lexer_report_loc(lex.location, lex.length);
-                        longjmp(error_buf, 1);
+                        raise_expect_expression_error(loc);
                 }
                 *result = expr_new_andexpr(*result, rhs);
                 return loc;
@@ -108,11 +111,7 @@ expr_get_orexpr(Lex_Loc loc, Expr **result)
         if (lexer_consume_if_match_type(&loc, OR, &lex)) {
                 loc = expr_get_orexpr(loc, &rhs);
                 if (rhs == NULL) {
-                        Lexeme lex = lexer_get(loc);
-                        error("Expected expression, but '%.*s' found\n",
-                              lex.length, lex.location.ptr_to.lexeme);
-                        lexer_report_loc(lex.location, lex.length);
-                        longjmp(error_buf, 1);
+                        raise_expect_expression_error(loc);
                 }
                 *result = expr_new_orexpr(*result, rhs);
         }
@@ -130,11 +129,7 @@ expr_get_equality(Lex_Loc loc, Expr **result)
                lexer_consume_if_match_type(&loc, BANG_EQUAL, &lex)) {
                 loc = expr_get_comparison(loc, &rhs);
                 if (rhs == NULL) {
-                        Lexeme lex = lexer_get(loc);
-                        error("Expected expression, but '%.*s' found\n",
-                              lex.length, lex.location.ptr_to.lexeme);
-                        lexer_report_loc(lex.location, lex.length);
-                        longjmp(error_buf, 1);
+                        raise_expect_expression_error(loc);
                 }
                 // is this correct? Maybe not but unsure. I don't want to think
                 // at this time on the night.
@@ -156,11 +151,7 @@ expr_get_comparison(Lex_Loc loc, Expr **result)
                lexer_consume_if_match_type(&loc, LESS_EQUAL, &lex)) {
                 loc = expr_get_comparison(loc, &rhs);
                 if (rhs == NULL) {
-                        Lexeme lex = lexer_get(loc);
-                        error("Expected expression, but '%.*s' found\n",
-                              lex.length, lex.location.ptr_to.lexeme);
-                        lexer_report_loc(lex.location, lex.length);
-                        longjmp(error_buf, 1);
+                        raise_expect_expression_error(loc);
                 }
                 *result = expr_new_comparison(lex, *result, rhs);
         }
@@ -178,11 +169,7 @@ expr_get_term(Lex_Loc loc, Expr **result)
                lexer_consume_if_match_type(&loc, PLUS, &lex)) {
                 loc = expr_get_term(loc, &rhs);
                 if (rhs == NULL) {
-                        Lexeme lex = lexer_get(loc);
-                        error("Expected expression, but '%.*s' found\n",
-                              lex.length, lex.location.ptr_to.lexeme);
-                        lexer_report_loc(lex.location, lex.length);
-                        longjmp(error_buf, 1);
+                        raise_expect_expression_error(loc);
                 }
                 *result = expr_new_term(lex, *result, rhs);
                 return loc;
@@ -201,11 +188,7 @@ expr_get_factor(Lex_Loc loc, Expr **result)
                lexer_consume_if_match_type(&loc, STAR, &lex)) {
                 loc = expr_get_factor(loc, &rhs);
                 if (rhs == NULL) {
-                        Lexeme lex = lexer_get(loc);
-                        error("Expected expression, but '%.*s' found\n",
-                              lex.length, lex.location.ptr_to.lexeme);
-                        lexer_report_loc(lex.location, lex.length);
-                        longjmp(error_buf, 1);
+                        raise_expect_expression_error(loc);
                 }
                 *result = expr_new_factor(lex, *result, rhs);
                 return loc;
@@ -222,11 +205,7 @@ expr_get_unary(Lex_Loc loc, Expr **result)
             lexer_consume_if_match_type(&loc, MINUS, &lex)) {
                 loc = expr_get_unary(loc, result);
                 if (*result == NULL) {
-                        Lexeme lex = lexer_get(loc);
-                        error("Expected expression, but '%.*s' found\n",
-                              lex.length, lex.location.ptr_to.lexeme);
-                        lexer_report_loc(lex.location, lex.length);
-                        longjmp(error_buf, 1);
+                        raise_expect_expression_error(loc);
                 }
                 *result = expr_new_unary(lex, *result);
                 return loc;
@@ -255,14 +234,13 @@ expr_get_call(Lex_Loc loc, Expr **result)
                         if (param) da_append(&(*result)->as.call.params, param);
                         if (!lexer_consume_if_match_type(&loc, COMMA, NULL) &&
                             !lexer_match_type(loc, RPARENT, NULL)) {
-                                Lexeme lex = lexer_get(loc);
-                                error("Expected expression, but '%.*s' found\n",
-                                      lex.length, lex.location.ptr_to.lexeme);
-                                lexer_report_loc(lex.location, lex.length);
-                                longjmp(error_buf, 1);
+                                raise_expect_expression_error(loc);
                         }
                 } while (param);
-                lexer_expect_consume_and_get(&loc, RPARENT, error_buf, 1);
+
+                if (!lexer_consume_if_match_type(&loc, RPARENT, NULL)) {
+                        raise_expect_expression_error(loc);
+                }
         }
         return loc;
 }
@@ -274,13 +252,11 @@ expr_get_group(Lex_Loc loc, Expr **result)
         if (lexer_consume_if_match_type(&loc, LPARENT, NULL)) {
                 loc = parser_get_expr(loc, result);
                 if (*result == NULL) {
-                        Lexeme lex = lexer_get(loc);
-                        error("Expected expression, but '%.*s' found\n",
-                              lex.length, lex.location.ptr_to.lexeme);
-                        lexer_report_loc(lex.location, lex.length);
-                        longjmp(error_buf, 1);
+                        raise_expect_expression_error(loc);
                 }
-                lexer_expect_consume_and_get(&loc, RPARENT, error_buf, 1);
+                if (!lexer_consume_if_match_type(&loc, RPARENT, NULL)) {
+                        raise_expect_expression_error(loc);
+                }
                 *result = expr_new_group(*result);
                 return loc;
         }

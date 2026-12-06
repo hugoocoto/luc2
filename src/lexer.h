@@ -111,7 +111,6 @@ Lexeme lexer_get(Lex_Loc loc);
 void lexer_consume(Lex_Loc *loc);
 bool lexer_consume_if_match_type(Lex_Loc *loc, Lex_Type type, Lexeme __nullable *lex);
 bool lexer_match_type(Lex_Loc loc, Lex_Type type, Lexeme __nullable *lex);
-Lexeme lexer_expect_consume_and_get(Lex_Loc *loc, Lex_Type type, jmp_buf jmpbuf, int jmpval);
 
 void lexer_print_lexeme(Lexeme);
 void lexer_report_loc(Lex_Loc loc, int underline_chars);
