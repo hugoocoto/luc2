@@ -162,7 +162,7 @@ const char *str_to_cstr(const char *str, int len);
 #define ARGS_FROM_FIRST_UNCHECKED(first, ...) __VA_OPT__(, __VA_ARGS__)
 #define ARGS_FROM_FIRST(...) __VA_OPT__(ARGS_FROM_FIRST_UNCHECKED(__VA_ARGS__))
 
-#if 0
+#if 1
 #define BACKTRACE(...)                                                                              \
         do {                                                                                        \
                 printf(COLOR(FG(BLACK)) "[BACKTRACE] %s(" FIRST(__VA_ARGS__) ")" COLOR(RESET) "\n", \

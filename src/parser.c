@@ -12,7 +12,6 @@ jmp_buf error_buf;
 char *
 parser_node_type_repr(Node_Type t)
 {
-        BACKTRACE("node type %d", t);
         // I don't use a lookup table because clang formatting breaks when I
         // define the X macro for each element of the table (the [XXX] = "YYY",)
         switch (t) {
@@ -36,7 +35,6 @@ static Lex_Loc compiler_stmt_get_program(Lex_Loc loc, Node **result);
 Sym_Table *
 get_table_of_types()
 {
-        BACKTRACE();
         // maybe use a custom type
         static Sym_Table *table = NULL;
         if (table) return table;
@@ -49,7 +47,6 @@ get_table_of_types()
 Sym_Table *
 get_table_of_functions()
 {
-        BACKTRACE();
         // maybe use a custom type
         static Sym_Table *table = NULL;
         if (table) return table;
@@ -61,7 +58,6 @@ get_table_of_functions()
 Sym_Table *
 get_table_of_names()
 {
-        BACKTRACE();
         // maybe use a custom type
         static Sym_Table *table = NULL;
         if (table) return table;
@@ -85,14 +81,10 @@ LIST_OF_NODES(LON_DEFINE_NODE_NEW_BY_TYPE)
 Lex_Loc
 compiler_stmt_get_program(Lex_Loc loc, Node **result)
 {
-        BACKTRACE("loc (%d:%d) node %p", loc.number_of.line, loc.number_of.offset, result);
         Node *next;
 
         *result = node_new_program((Node_List) { 0 });
         while (!lexer_match_type(loc, END_OF_FILE, NULL)) {
-                printf("Next location to start with again:\n");
-                lexer_report_loc(loc, 1);
-
                 next           = NULL;
                 Lex_Loc preloc = loc;
                 loc            = compiler_stmt_get_declaration(loc, &next);
@@ -119,7 +111,6 @@ compiler_stmt_get_program(Lex_Loc loc, Node **result)
 Lex_Loc
 compiler_stmt_get_declaration(Lex_Loc loc, Node **result)
 {
-        BACKTRACE("loc (%d:%d) node %p", loc.number_of.line, loc.number_of.offset, result);
         if ((loc = compiler_stmt_get_vardecl(loc, result), !*result) &&
             (loc = compiler_stmt_get_funcdecl(loc, result), !*result) &&
             (loc = compiler_stmt_get_stmt(loc, result), !*result)) {
@@ -133,7 +124,6 @@ compiler_stmt_get_declaration(Lex_Loc loc, Node **result)
 Lex_Loc
 compiler_stmt_get_vardecl(Lex_Loc loc, Node **result)
 {
-        BACKTRACE("loc (%d:%d) node %p", loc.number_of.line, loc.number_of.offset, result);
         Lexeme lex_name;
         Lexeme lex_type;
         Lex_Loc loc0 = loc; // loc at start
@@ -185,7 +175,7 @@ compiler_stmt_get_vardecl(Lex_Loc loc, Node **result)
                 lexer_report_loc(loc, 1);
         }
 
-        *result = node_new_vardecl(name, type, NULL);
+        *result = node_new_vardecl(name, type, value);
         return loc;
 }
 
@@ -193,7 +183,6 @@ compiler_stmt_get_vardecl(Lex_Loc loc, Node **result)
 Lex_Loc
 compiler_stmt_get_funcdecl(Lex_Loc loc, __unused Node **result)
 {
-        BACKTRACE("loc (%d:%d) node %p", loc.number_of.line, loc.number_of.offset, result);
         return loc;
         __unused Node *n = node_new_funcdecl();
 }
@@ -202,7 +191,6 @@ compiler_stmt_get_funcdecl(Lex_Loc loc, __unused Node **result)
 Lex_Loc
 compiler_stmt_get_stmt(Lex_Loc loc, Node **result)
 {
-        BACKTRACE("loc (%d:%d) node %p", loc.number_of.line, loc.number_of.offset, result);
         if ((loc = compiler_stmt_get_block(loc, result), !*result) &&
             (loc = compiler_stmt_get_assert(loc, result), !*result) &&
             (loc = compiler_stmt_get_exprstmt(loc, result), !*result) &&
@@ -219,7 +207,6 @@ compiler_stmt_get_stmt(Lex_Loc loc, Node **result)
 Lex_Loc
 compiler_stmt_get_if(Lex_Loc loc, __unused Node **result)
 {
-        BACKTRACE("loc (%d:%d) node %p", loc.number_of.line, loc.number_of.offset, result);
         return loc;
         __unused Node *n = node_new_if();
 }
@@ -228,7 +215,6 @@ compiler_stmt_get_if(Lex_Loc loc, __unused Node **result)
 Lex_Loc
 compiler_stmt_get_return(Lex_Loc loc, __unused Node **result)
 {
-        BACKTRACE("loc (%d:%d) node %p", loc.number_of.line, loc.number_of.offset, result);
         return loc;
         __unused Node *n = node_new_return();
 }
@@ -237,7 +223,6 @@ compiler_stmt_get_return(Lex_Loc loc, __unused Node **result)
 Lex_Loc
 compiler_stmt_get_assert(Lex_Loc loc, __unused Node **result)
 {
-        BACKTRACE("loc (%d:%d) node %p", loc.number_of.line, loc.number_of.offset, result);
         return loc;
         __unused Node *n = node_new_assert();
 }
@@ -246,7 +231,6 @@ compiler_stmt_get_assert(Lex_Loc loc, __unused Node **result)
 Lex_Loc
 compiler_stmt_get_exprstmt(Lex_Loc loc, Node **result)
 {
-        BACKTRACE("loc (%d:%d) node %p", loc.number_of.line, loc.number_of.offset, result);
         Expr *expr;
         Lex_Loc loc0 = loc;
 
@@ -272,7 +256,6 @@ compiler_stmt_get_exprstmt(Lex_Loc loc, Node **result)
 Lex_Loc
 compiler_stmt_get_block(Lex_Loc loc, __unused Node **result)
 {
-        BACKTRACE("loc (%d:%d) node %p", loc.number_of.line, loc.number_of.offset, result);
         return loc;
         __unused Node *n = node_new_block();
 }
@@ -288,16 +271,18 @@ compiler_stmt_get_block(Lex_Loc loc, __unused Node **result)
         } while (0)
 #define SELF(...) parser_print_ast(__VA_ARGS__)
 
+#define HEADER(name) printf($I "[" COLOR(FG(GREEN), BOLD) "%s" COLOR(RESET) "]\n", $S, name)
+
 void
 parser_print_ast(Node *self)
 {
         static int indent  = 0;
-        static int ind_inc = 2;
+        static int ind_inc = 4;
         if (self == NULL) return;
 
         switch (self->type) {
         case STMT_PROGRAM:
-                printf($I "[PROGRAM]\n", $S);
+                HEADER("Program");
                 da_foreach(stmt, self->as.program.stmts)
                 {
                         NEST(SELF(*stmt));
@@ -305,16 +290,16 @@ parser_print_ast(Node *self)
                 break;
 
         case STMT_EXPRSTMT:
-                printf($I "[EXPR STMT]\n", $S);
+                HEADER("Expr stmt");
                 NEST(printf($I, $S);
                      expr_print(self->as.exprstmt.value));
                 putchar('\n');
                 break;
 
         case STMT_VARDECL:
-                printf($I "[VAR DECL]\n", $S);
-                NEST(printf($I "Type: %s\n", $S, self->as.vardecl.type));
-                NEST(printf($I "Name: %s\n", $S, self->as.vardecl.name));
+                HEADER("Var decl");
+                NEST(printf($I "Name: " COLOR(FG(BLUE)) "%s" COLOR(RESET) "\n", $S, self->as.vardecl.name));
+                NEST(printf($I "Type: " COLOR(FG(CYAN)) "%s" COLOR(RESET) "\n", $S, self->as.vardecl.type));
                 if (self->as.vardecl.value) {
                         NEST(printf($I "Value: ", $S);
                              expr_print(self->as.vardecl.value));
@@ -342,7 +327,6 @@ parser_print_ast(Node *self)
 Node *
 parser_start(Lex_Loc loc, Lex_Loc *end_loc)
 {
-        BACKTRACE("loc (%d:%d)", loc.number_of.line, loc.number_of.offset);
         // the problem with longjmp/setjmp is that it doesn't work for
         // re-entrant compilers. This is a problem for the future. Let's ignore
         // errors for now.

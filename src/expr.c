@@ -20,7 +20,6 @@ LIST_OF_EXPRESSIONS(LOE_DEFINE_EXPR_NEW_BY_TYPE)
 char *
 parser_expr_type_repr(Expr_Type t)
 {
-        BACKTRACE("expr type %d", t);
         // I don't use a lookup table because clang formatting breaks when I
         // define the X macro for each element of the table (the [XXX] = "YYY",)
         switch (t) {
@@ -47,7 +46,6 @@ Lex_Loc
 parser_get_expr(Lex_Loc loc, Expr **result)
 {
         *result = NULL;
-        BACKTRACE("loc (%d:%d), result %p", loc.number_of.line, loc.number_of.offset, result);
         return expr_get_assignment(loc, result);
 }
 
@@ -55,7 +53,6 @@ parser_get_expr(Lex_Loc loc, Expr **result)
 static Lex_Loc
 expr_get_assignment(Lex_Loc loc, Expr **result)
 {
-        BACKTRACE("loc (%d:%d), result %p", loc.number_of.line, loc.number_of.offset, result);
         Lexeme lhs;
         Expr *rhs    = NULL;
         Lex_Loc loc0 = loc;
@@ -66,8 +63,11 @@ expr_get_assignment(Lex_Loc loc, Expr **result)
                 }
                 loc = parser_get_expr(loc, &rhs);
                 if (rhs == NULL) {
-                        panic("Not sure why after a = is there something that is not an expression\n");
-                        return expr_get_andexpr(loc0, result);
+                        Lexeme lex = lexer_get(loc);
+                        error("Expected expression, but '%.*s' found\n",
+                              lex.length, lex.location.ptr_to.lexeme);
+                        lexer_report_loc(lex.location, lex.length);
+                        longjmp(error_buf, 1);
                 }
                 *result = expr_new_assignment(lhs, rhs);
                 return loc;
@@ -79,13 +79,18 @@ expr_get_assignment(Lex_Loc loc, Expr **result)
 static Lex_Loc
 expr_get_andexpr(Lex_Loc loc, Expr **result)
 {
-        BACKTRACE("loc (%d:%d), result %p", loc.number_of.line, loc.number_of.offset, result);
         Lexeme lex;
         Expr *rhs = NULL;
         loc       = expr_get_orexpr(loc, result);
         if (lexer_consume_if_match_type(&loc, AND, &lex)) {
                 loc = expr_get_andexpr(loc, &rhs);
-                if (rhs == NULL) panic("Wha Wha Wha... Your program crashed the compiler\n");
+                if (rhs == NULL) {
+                        Lexeme lex = lexer_get(loc);
+                        error("Expected expression, but '%.*s' found\n",
+                              lex.length, lex.location.ptr_to.lexeme);
+                        lexer_report_loc(lex.location, lex.length);
+                        longjmp(error_buf, 1);
+                }
                 *result = expr_new_andexpr(*result, rhs);
                 return loc;
         }
@@ -97,17 +102,20 @@ expr_get_andexpr(Lex_Loc loc, Expr **result)
 static Lex_Loc
 expr_get_orexpr(Lex_Loc loc, Expr **result)
 {
-        BACKTRACE("loc (%d:%d), result %p", loc.number_of.line, loc.number_of.offset, result);
-        loc = expr_get_equality(loc, result);
-
         Lexeme lex;
         Expr *rhs = NULL;
+        loc       = expr_get_equality(loc, result);
         if (lexer_consume_if_match_type(&loc, OR, &lex)) {
                 loc = expr_get_orexpr(loc, &rhs);
-                if (rhs == NULL) panic("xx\n");
+                if (rhs == NULL) {
+                        Lexeme lex = lexer_get(loc);
+                        error("Expected expression, but '%.*s' found\n",
+                              lex.length, lex.location.ptr_to.lexeme);
+                        lexer_report_loc(lex.location, lex.length);
+                        longjmp(error_buf, 1);
+                }
                 *result = expr_new_orexpr(*result, rhs);
         }
-
         return loc;
 }
 
@@ -115,17 +123,19 @@ expr_get_orexpr(Lex_Loc loc, Expr **result)
 static Lex_Loc
 expr_get_equality(Lex_Loc loc, Expr **result)
 {
-        BACKTRACE("loc (%d:%d), result %p", loc.number_of.line, loc.number_of.offset, result);
-
         Lexeme lex;
         Expr *rhs = NULL;
-
-        loc = expr_get_comparison(loc, result);
-
+        loc       = expr_get_comparison(loc, result);
         while (lexer_consume_if_match_type(&loc, EQUAL_EQUAL, &lex) ||
                lexer_consume_if_match_type(&loc, BANG_EQUAL, &lex)) {
                 loc = expr_get_comparison(loc, &rhs);
-                if (rhs == NULL) panic("fuac\n");
+                if (rhs == NULL) {
+                        Lexeme lex = lexer_get(loc);
+                        error("Expected expression, but '%.*s' found\n",
+                              lex.length, lex.location.ptr_to.lexeme);
+                        lexer_report_loc(lex.location, lex.length);
+                        longjmp(error_buf, 1);
+                }
                 // is this correct? Maybe not but unsure. I don't want to think
                 // at this time on the night.
                 *result = expr_new_equality(lex, *result, rhs);
@@ -137,17 +147,21 @@ expr_get_equality(Lex_Loc loc, Expr **result)
 static Lex_Loc
 expr_get_comparison(Lex_Loc loc, Expr **result)
 {
-        BACKTRACE("loc (%d:%d), result %p", loc.number_of.line, loc.number_of.offset, result);
-        loc = expr_get_term(loc, result);
-
         Lexeme lex;
         Expr *rhs = NULL;
+        loc       = expr_get_term(loc, result);
         while (lexer_consume_if_match_type(&loc, GREATER, &lex) ||
                lexer_consume_if_match_type(&loc, GREATER_EQUAL, &lex) ||
                lexer_consume_if_match_type(&loc, LESS, &lex) ||
                lexer_consume_if_match_type(&loc, LESS_EQUAL, &lex)) {
                 loc = expr_get_comparison(loc, &rhs);
-                if (rhs == NULL) panic("fuac\n");
+                if (rhs == NULL) {
+                        Lexeme lex = lexer_get(loc);
+                        error("Expected expression, but '%.*s' found\n",
+                              lex.length, lex.location.ptr_to.lexeme);
+                        lexer_report_loc(lex.location, lex.length);
+                        longjmp(error_buf, 1);
+                }
                 *result = expr_new_comparison(lex, *result, rhs);
         }
         return loc;
@@ -157,15 +171,19 @@ expr_get_comparison(Lex_Loc loc, Expr **result)
 static Lex_Loc
 expr_get_term(Lex_Loc loc, Expr **result)
 {
-        BACKTRACE("loc (%d:%d), result %p", loc.number_of.line, loc.number_of.offset, result);
-        loc = expr_get_factor(loc, result);
-
         Lexeme lex;
         Expr *rhs = NULL;
+        loc       = expr_get_factor(loc, result);
         while (lexer_consume_if_match_type(&loc, MINUS, &lex) ||
                lexer_consume_if_match_type(&loc, PLUS, &lex)) {
                 loc = expr_get_term(loc, &rhs);
-                if (rhs == NULL) panic("minus/plus expression not followed by factor or derived\n");
+                if (rhs == NULL) {
+                        Lexeme lex = lexer_get(loc);
+                        error("Expected expression, but '%.*s' found\n",
+                              lex.length, lex.location.ptr_to.lexeme);
+                        lexer_report_loc(lex.location, lex.length);
+                        longjmp(error_buf, 1);
+                }
                 *result = expr_new_term(lex, *result, rhs);
                 return loc;
         }
@@ -176,15 +194,19 @@ expr_get_term(Lex_Loc loc, Expr **result)
 static Lex_Loc
 expr_get_factor(Lex_Loc loc, Expr **result)
 {
-        BACKTRACE("loc (%d:%d), result %p", loc.number_of.line, loc.number_of.offset, result);
-        loc = expr_get_unary(loc, result);
-
         Lexeme lex;
         Expr *rhs = NULL;
+        loc       = expr_get_unary(loc, result);
         while (lexer_consume_if_match_type(&loc, SLASH, &lex) ||
                lexer_consume_if_match_type(&loc, STAR, &lex)) {
                 loc = expr_get_factor(loc, &rhs);
-                if (rhs == NULL) panic("slash/star expression not followed by factor or derived\n");
+                if (rhs == NULL) {
+                        Lexeme lex = lexer_get(loc);
+                        error("Expected expression, but '%.*s' found\n",
+                              lex.length, lex.location.ptr_to.lexeme);
+                        lexer_report_loc(lex.location, lex.length);
+                        longjmp(error_buf, 1);
+                }
                 *result = expr_new_factor(lex, *result, rhs);
                 return loc;
         }
@@ -195,12 +217,17 @@ expr_get_factor(Lex_Loc loc, Expr **result)
 static Lex_Loc
 expr_get_unary(Lex_Loc loc, Expr **result)
 {
-        BACKTRACE("loc (%d:%d), result %p", loc.number_of.line, loc.number_of.offset, result);
         Lexeme lex;
         if (lexer_consume_if_match_type(&loc, BANG, &lex) ||
             lexer_consume_if_match_type(&loc, MINUS, &lex)) {
                 loc = expr_get_unary(loc, result);
-                if (*result == NULL) panic("slash/star expression not followed by factor or derived\n");
+                if (*result == NULL) {
+                        Lexeme lex = lexer_get(loc);
+                        error("Expected expression, but '%.*s' found\n",
+                              lex.length, lex.location.ptr_to.lexeme);
+                        lexer_report_loc(lex.location, lex.length);
+                        longjmp(error_buf, 1);
+                }
                 *result = expr_new_unary(lex, *result);
                 return loc;
         }
@@ -208,14 +235,33 @@ expr_get_unary(Lex_Loc loc, Expr **result)
 }
 
 // - call -> group "(" expr? ("," expr)* ")" | group
+// Can't I return a function and call it? so a()(). Maybe it's a bad idea
 static Lex_Loc
 expr_get_call(Lex_Loc loc, Expr **result)
 {
-        BACKTRACE("loc (%d:%d), result %p", loc.number_of.line, loc.number_of.offset, result);
         loc = expr_get_group(loc, result);
-        Lexeme lex;
-        if (lexer_consume_if_match_type(&loc, LPARENT, &lex)) {
-                panic("Whatever, call expression not yet implemented\n");
+
+        // why????????
+        if (*result == NULL) {
+                return loc;
+        }
+
+        if (lexer_consume_if_match_type(&loc, LPARENT, NULL)) {
+                Expr *param;
+                *result = expr_new_call(*result, (List_of_Expr) { 0 });
+                do {
+                        param = NULL;
+                        loc   = parser_get_expr(loc, &param);
+                        if (param) da_append(&(*result)->as.call.params, param);
+                        if (!lexer_consume_if_match_type(&loc, COMMA, NULL) &&
+                            !lexer_match_type(loc, RPARENT, NULL)) {
+                                Lexeme lex = lexer_get(loc);
+                                error("Expected expression, but '%.*s' found\n",
+                                      lex.length, lex.location.ptr_to.lexeme);
+                                lexer_report_loc(lex.location, lex.length);
+                                longjmp(error_buf, 1);
+                        }
+                } while (param);
                 lexer_expect_consume_and_get(&loc, RPARENT, error_buf, 1);
         }
         return loc;
@@ -225,11 +271,15 @@ expr_get_call(Lex_Loc loc, Expr **result)
 static Lex_Loc
 expr_get_group(Lex_Loc loc, Expr **result)
 {
-        BACKTRACE("loc (%d:%d), result %p", loc.number_of.line, loc.number_of.offset, result);
-        Lexeme lex;
-        if (lexer_consume_if_match_type(&loc, LPARENT, &lex)) {
+        if (lexer_consume_if_match_type(&loc, LPARENT, NULL)) {
                 loc = parser_get_expr(loc, result);
-                if (*result == NULL) panic("Empty group expression not implemented\n");
+                if (*result == NULL) {
+                        Lexeme lex = lexer_get(loc);
+                        error("Expected expression, but '%.*s' found\n",
+                              lex.length, lex.location.ptr_to.lexeme);
+                        lexer_report_loc(lex.location, lex.length);
+                        longjmp(error_buf, 1);
+                }
                 lexer_expect_consume_and_get(&loc, RPARENT, error_buf, 1);
                 *result = expr_new_group(*result);
                 return loc;
@@ -241,7 +291,6 @@ expr_get_group(Lex_Loc loc, Expr **result)
 static Lex_Loc
 expr_get_literal(Lex_Loc loc, Expr **result)
 {
-        BACKTRACE("loc (%d:%d), result %p", loc.number_of.line, loc.number_of.offset, result);
         Lexeme lex;
         if (lexer_consume_if_match_type(&loc, INTEGER, &lex) ||
             lexer_consume_if_match_type(&loc, DECIMAL, &lex) ||
@@ -252,11 +301,10 @@ expr_get_literal(Lex_Loc loc, Expr **result)
                 *result = expr_new_literal(lex);
                 return loc;
         }
-
         return loc;
 }
 
-#define OPEN(x, ...) fprintf(stdout, COLOR(FG(BLUE)) x COLOR(RESET) "( ", ##__VA_ARGS__);
+#define OPEN(x, ...) fprintf(stdout, COLOR(FG(PURPLE)) x COLOR(RESET) "( ", ##__VA_ARGS__);
 #define CLOSE() fprintf(stdout, " )");
 
 void
@@ -299,7 +347,7 @@ expr_print(Expr *self)
                 break;
 
         case EQUALITY:
-                OPEN("EQUALITY");
+                OPEN("EQ");
                 expr_print(self->as.equality.lhs);
                 fprintf(stdout, " %.*s ", self->as.equality.op.length,
                         self->as.equality.op.location.ptr_to.lexeme);
@@ -308,7 +356,7 @@ expr_print(Expr *self)
                 break;
 
         case COMPARISON:
-                OPEN("COMPARISON");
+                OPEN("COMP");
                 expr_print(self->as.comparison.lhs);
                 fprintf(stdout, " %.*s ", self->as.comparison.op.length,
                         self->as.comparison.op.location.ptr_to.lexeme);
@@ -319,7 +367,7 @@ expr_print(Expr *self)
         case ANDEXPR:
                 OPEN("AND");
                 expr_print(self->as.andexpr.lhs);
-                fprintf(stdout, " AND ");
+                fprintf(stdout, " and ");
                 expr_print(self->as.andexpr.rhs);
                 CLOSE();
                 break;
@@ -327,7 +375,7 @@ expr_print(Expr *self)
         case OREXPR:
                 OPEN("OR");
                 expr_print(self->as.orexpr.lhs);
-                fprintf(stdout, " OR ");
+                fprintf(stdout, " or ");
                 expr_print(self->as.orexpr.rhs);
                 CLOSE();
                 break;
@@ -339,7 +387,30 @@ expr_print(Expr *self)
                 break;
 
         case ASSIGNMENT:
+                OPEN("ASSIGN");
+                fprintf(stdout, "%.*s = ",
+                        self->as.assignment.lhs.length,
+                        self->as.assignment.lhs.location.ptr_to.lexeme);
+                expr_print(self->as.assignment.rhs);
+                CLOSE();
+                break;
+
         case CALL:
+                OPEN("CALL");
+                expr_print(self->as.call.name);
+                fprintf(stdout, " params ( ");
+                da_foreach(param, self->as.call.params)
+                {
+                        expr_print(*param);
+                        if (da_index(param, &self->as.call.params) <
+                            self->as.call.params.count - 1) {
+                                fprintf(stdout, ", ");
+                        }
+                }
+                fprintf(stdout, " )");
+                CLOSE();
+                break;
+
         case EXPR_NOT_ASSIGNED:
         case EXPR_INVALID:
         default:

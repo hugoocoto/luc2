@@ -5,6 +5,7 @@
 #include "lexer.h"
 
 typedef struct Expr Expr;
+typedef DA(Expr *) List_of_Expr;
 
 #define LIST_OF_EXPRESSIONS(X)                                          \
         X(ASSIGNMENT, assignment, Lexeme, lhs, Expr *, rhs)             \
@@ -15,7 +16,7 @@ typedef struct Expr Expr;
         X(TERM, term, Lexeme, op, Expr *, lhs, Expr *, rhs)             \
         X(FACTOR, factor, Lexeme, op, Expr *, lhs, Expr *, rhs)         \
         X(UNARY, unary, Lexeme, op, Expr *, rhs)                        \
-        X(CALL, call)                                                   \
+        X(CALL, call, Expr *, name, List_of_Expr, params)               \
         X(GROUP, group, Expr *, inner)                                  \
         X(LITERAL, literal, Lexeme, value)
 

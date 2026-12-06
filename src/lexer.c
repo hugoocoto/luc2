@@ -8,7 +8,6 @@
 char *
 lexer_lexeme_type_repr(Lex_Type t)
 {
-        BACKTRACE();
         // I don't use a lookup table because clang formatting breaks when I
         // define the X macro for each element of the table (the [XXX] = "YYY",)
         switch (t) {
@@ -21,7 +20,6 @@ lexer_lexeme_type_repr(Lex_Type t)
 static Lex_Loc
 lex_avance(Lex_Loc loc, int len)
 {
-        BACKTRACE();
         if (len == 0) return loc;
 
         while (true) {
@@ -89,7 +87,6 @@ lex_avance(Lex_Loc loc, int len)
 static bool
 loc_is_valid(Lex_Loc loc)
 {
-        BACKTRACE();
         if (loc.ptr_to.lexeme == NULL ||
             loc.ptr_to.file == NULL ||
             loc.ptr_to.line == NULL) {
@@ -138,7 +135,6 @@ LIST_OF_LEXEMES(LOL_DEFINE_REGEX_WRAPPERS)
 static bool
 regex_match(const char *text, regex_t *regex, int *match_len)
 {
-        // BACKTRACE();
         regmatch_t pmatch;
         if (regexec(regex, text, 1, &pmatch, 0)) return false;
         // DBG(pmatch.rm_so, "%d");
@@ -151,7 +147,6 @@ regex_match(const char *text, regex_t *regex, int *match_len)
 PUBLIC_API void
 lexer_report_loc(Lex_Loc loc, int underline_chars)
 {
-        BACKTRACE();
         if (!loc_is_valid(loc)) {
                 panic("Invalid location: locators are null\n");
         }
@@ -182,7 +177,6 @@ lexer_report_loc(Lex_Loc loc, int underline_chars)
 void
 lexer_consume(Lex_Loc *loc)
 {
-        BACKTRACE();
         Lexeme l = lexer_get(*loc);
         *loc     = lex_avance(*loc, l.length);
         assert(*l.location.ptr_to.lexeme != 0);
@@ -191,7 +185,7 @@ lexer_consume(Lex_Loc *loc)
 Lexeme
 lexer_get(Lex_Loc loc)
 {
-        BACKTRACE();
+again:
         if (!loc_is_valid(loc)) {
                 panic("Invalid location: locators are null\n");
         }
@@ -199,6 +193,16 @@ lexer_get(Lex_Loc loc)
         char current_char = loc.ptr_to.line[loc.number_of.offset];
         if (isspace(current_char)) panic("spaces must be already jumped\n");
 
+        if (current_char == '#') {
+                for (int i = 0;; i++) {
+                        char c = loc.ptr_to.line[i];
+                        if (c == '\n' || c == 0 || c == EOF) {
+                                loc = lex_avance(loc, i + 1); // this is not i+1
+                                break;
+                        }
+                }
+                goto again;
+        }
 
         int len = 0;
         LIST_OF_LEXEMES(LOL_REGEX_MATCH_OR_ELSE)
@@ -219,7 +223,6 @@ lexer_get(Lex_Loc loc)
 PUBLIC_API Lexeme
 lexer_get_and_consume(Lex_Loc *loc)
 {
-        BACKTRACE();
         Lexeme lex = lexer_get(*loc);
         *loc       = lex_avance(*loc, lex.length);
         return lex;
@@ -228,7 +231,6 @@ lexer_get_and_consume(Lex_Loc *loc)
 PUBLIC_API Lexeme
 lexer_expect_consume_and_get(Lex_Loc *loc, Lex_Type expected, jmp_buf jmpbuf, int jmpval)
 {
-        BACKTRACE();
         Lexeme l = lexer_get_and_consume(loc);
         if (l.type == expected) return l;
 
@@ -240,7 +242,6 @@ lexer_expect_consume_and_get(Lex_Loc *loc, Lex_Type expected, jmp_buf jmpbuf, in
 PUBLIC_API bool
 lexer_match_type(Lex_Loc loc, Lex_Type type, Lexeme __nullable *lex)
 {
-        BACKTRACE();
         Lexeme l = lexer_get(loc);
         if (lex) *lex = l;
         return l.type == type;
@@ -249,7 +250,6 @@ lexer_match_type(Lex_Loc loc, Lex_Type type, Lexeme __nullable *lex)
 PUBLIC_API bool
 lexer_consume_if_match_type(Lex_Loc *loc, Lex_Type type, Lexeme __nullable *lex)
 {
-        BACKTRACE();
         Lexeme l;
         if (lexer_match_type(*loc, type, &l)) {
                 if (lex) *lex = l;
@@ -262,7 +262,6 @@ lexer_consume_if_match_type(Lex_Loc *loc, Lex_Type type, Lexeme __nullable *lex)
 PUBLIC_API Lex_Loc
 lexer_start(const char *file_content)
 {
-        BACKTRACE();
         Lex_Loc loc = {
                 .number_of.line   = 0,
                 .number_of.offset = 0,
@@ -277,7 +276,6 @@ lexer_start(const char *file_content)
 void
 lexer_print_lexeme(Lexeme lex)
 {
-        BACKTRACE();
         printf("[%3d:%-3d] %s: '%.*s' (lenght %d)\n",
                lex.location.number_of.line + 1,
                lex.location.number_of.offset + 1,
