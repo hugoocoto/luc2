@@ -28,6 +28,8 @@ lex_avance(Lex_Loc loc, int len)
                 char current_char = *loc.ptr_to.lexeme;
                 assert(current_char == loc.ptr_to.line[loc.number_of.offset]);
 
+                // if (current_char == EOF) return loc;
+
                 if (current_char == '\n') {
                         panic("It should never be here");
                         // avance by 1 char and jump to the new line
@@ -50,12 +52,17 @@ lex_avance(Lex_Loc loc, int len)
         }
 
         /* avance by len char */
-        loc.ptr_to.lexeme += len;
-        loc.number_of.offset += len;
+        for (int i = 0; i < len; i++) {
+                // if (*loc.ptr_to.lexeme == EOF) return loc;
+                loc.ptr_to.lexeme += 1;
+                loc.number_of.offset += 1;
+        }
 
         while (true) {
                 char current_char = *loc.ptr_to.lexeme;
                 assert(current_char == loc.ptr_to.line[loc.number_of.offset]);
+
+                // if (current_char == EOF) return loc;
 
                 if (current_char == '\n') {
                         // avance by 1 char and jump to the new line

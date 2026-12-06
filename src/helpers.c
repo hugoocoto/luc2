@@ -1,4 +1,5 @@
 #include "helpers.h"
+#include <assert.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -37,7 +38,7 @@ read_entire_file_opened(FILE *f)
         }
         fseek(f, 0, SEEK_SET);
 
-        char *content = malloc(size);
+        char *content = calloc(1, size + 1);
         if (content == NULL) {
                 perror("malloc");
                 return NULL;

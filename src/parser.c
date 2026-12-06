@@ -41,6 +41,7 @@ get_table_of_types()
         static Sym_Table *table = NULL;
         if (table) return table;
         table = symbol_table_new();
+        LIST_OF_TYPES(PRELOAD_TYPES);
         assert(table);
         return table;
 }
@@ -89,13 +90,16 @@ compiler_stmt_get_program(Lex_Loc loc, Node **result)
 
         *result = node_new_program((Node_List) { 0 });
         while (!lexer_match_type(loc, END_OF_FILE, NULL)) {
+                printf("Next location to start with again:\n");
+                lexer_report_loc(loc, 1);
+
                 next           = NULL;
                 Lex_Loc preloc = loc;
                 loc            = compiler_stmt_get_declaration(loc, &next);
 
                 if (loc.ptr_to.lexeme == preloc.ptr_to.lexeme) {
                         assert(next == NULL);
-                        error("None was consumed: Unknown token\n");
+                        error("Nothing was consumed: Unknown token\n");
                         Lexeme lex = lexer_get(loc);
                         lexer_report_loc(lex.location, lex.length);
                         longjmp(error_buf, 1);
@@ -130,14 +134,15 @@ Lex_Loc
 compiler_stmt_get_vardecl(Lex_Loc loc, Node **result)
 {
         BACKTRACE("loc (%d:%d) node %p", loc.number_of.line, loc.number_of.offset, result);
-        Lexeme lex;
+        Lexeme lex_name;
+        Lexeme lex_type;
         Lex_Loc loc0 = loc; // loc at start
 
-        if (!lexer_consume_if_match_type(&loc, IDENTIFIER, &lex)) return loc0;
-        const char *type = str_to_cstr(lex.location.ptr_to.lexeme, lex.length);
+        if (!lexer_consume_if_match_type(&loc, IDENTIFIER, &lex_type)) return loc0;
+        const char *type = str_to_cstr(lex_type.location.ptr_to.lexeme, lex_type.length);
 
-        if (!lexer_consume_if_match_type(&loc, IDENTIFIER, &lex)) return loc0;
-        const char *name = str_to_cstr(lex.location.ptr_to.lexeme, lex.length);
+        if (!lexer_consume_if_match_type(&loc, IDENTIFIER, &lex_name)) return loc0;
+        const char *name = str_to_cstr(lex_name.location.ptr_to.lexeme, lex_name.length);
 
         // do not check for name collision here. Let the symbol table do it.
         // because symbol_exists search in all the scopes. Maybe I can write the
@@ -145,18 +150,41 @@ compiler_stmt_get_vardecl(Lex_Loc loc, Node **result)
         // writing this.
 
         if (!symbol_exists(get_table_of_types(), type)) {
-                panic("Type '%s' does not exist error! No yet implemented\n", type);
+                symbol_table_print(get_table_of_types());
+                error("Type '%s' does not exist\n", type);
+                lexer_report_loc(lex_type.location, lex_type.length);
+                longjmp(error_buf, 1);
         }
 
         DBG(type, "%s");
         DBG(name, "%s");
-        symbol_declare(get_table_of_names(), name, type);
-
-        if (lexer_consume_if_match_type(&loc, EQUAL, NULL)) {
-                panic("Assign value at declaration is not yet implemented\n");
+        if (symbol_declare(get_table_of_names(), name, type)) {
+                error("Symbol %s already declared\n", name);
+                // this report this hello, but it might be great to report the
+                // other one too
+                lexer_report_loc(lex_name.location, lex_name.length);
+                longjmp(error_buf, 1);
         }
 
-        panic("Vardecl not implemented\n");
+        Expr *value = NULL;
+        if (lexer_consume_if_match_type(&loc, EQUAL, NULL)) {
+                loc = parser_get_expr(loc, &value);
+                if (value == NULL) {
+                        Lexeme lex = lexer_get(loc);
+                        error("Expected expression, found %s\n", lexer_lexeme_type_repr(lex.type));
+                        lexer_report_loc(lex.location, lex.length);
+                        longjmp(error_buf, 1);
+                }
+        }
+
+        Lexeme lex;
+        if (!lexer_consume_if_match_type(&loc, SEMICOLON, &lex)) {
+                // this is the next lexeme start, It's better the current end
+                // but this is not implemented so let's keep it as is
+                warning("Don't forget your semicolons! Before\n");
+                lexer_report_loc(loc, 1);
+        }
+
         *result = node_new_vardecl(name, type, NULL);
         return loc;
 }
@@ -284,6 +312,18 @@ parser_print_ast(Node *self)
                 break;
 
         case STMT_VARDECL:
+                printf($I "[VAR DECL]\n", $S);
+                NEST(printf($I "Type: %s\n", $S, self->as.vardecl.type));
+                NEST(printf($I "Name: %s\n", $S, self->as.vardecl.name));
+                if (self->as.vardecl.value) {
+                        NEST(printf($I "Value: ", $S);
+                             expr_print(self->as.vardecl.value));
+                        putchar('\n');
+                } else {
+                        NEST(printf($I "Value: Undefined\n", $S));
+                }
+                break;
+
         case STMT_DECLARATION:
         case STMT_FUNCDECL:
         case STMT_STMT:
