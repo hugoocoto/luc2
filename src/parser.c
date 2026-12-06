@@ -1,4 +1,5 @@
 #include "parser.h"
+#include "expr.h"
 #include "helpers.h"
 #include "lexer.h"
 #include <assert.h>
@@ -31,14 +32,6 @@ static Lex_Loc compiler_stmt_get_funcdecl(Lex_Loc loc, Node **result);
 static Lex_Loc compiler_stmt_get_vardecl(Lex_Loc loc, Node **result);
 static Lex_Loc compiler_stmt_get_declaration(Lex_Loc loc, Node **result);
 static Lex_Loc compiler_stmt_get_program(Lex_Loc loc, Node **result);
-
-void
-report_error(Lex_Loc loc)
-{
-        error("Parsing error: Could not identify what you want to do here:\n");
-        lexer_report_loc(loc, 1);
-        warning("Please fix your code before running the compiler again. Thanks.\n");
-}
 
 Sym_Table *
 get_table_of_types()
@@ -96,12 +89,23 @@ compiler_stmt_get_program(Lex_Loc loc, Node **result)
 
         *result = node_new_program((Node_List) { 0 });
         while (!lexer_match_type(loc, END_OF_FILE, NULL)) {
-                next = NULL;
-                loc  = compiler_stmt_get_declaration(loc, &next);
+                next           = NULL;
+                Lex_Loc preloc = loc;
+                loc            = compiler_stmt_get_declaration(loc, &next);
+
+                if (loc.ptr_to.lexeme == preloc.ptr_to.lexeme) {
+                        assert(next == NULL);
+                        error("None was consumed: Unknown token\n");
+                        Lexeme lex = lexer_get(loc);
+                        lexer_report_loc(lex.location, lex.length);
+                        longjmp(error_buf, 1);
+                }
+
                 if (next == NULL) {
                         // for example leading semicolons
                         continue;
                 }
+
                 da_append(&(*result)->as.program.stmts, MEMDUP(*next));
         }
         return loc;
@@ -117,7 +121,6 @@ compiler_stmt_get_declaration(Lex_Loc loc, Node **result)
             (loc = compiler_stmt_get_stmt(loc, result), !*result)) {
                 ;
         }
-
         return loc;
 }
 
@@ -153,6 +156,7 @@ compiler_stmt_get_vardecl(Lex_Loc loc, Node **result)
                 panic("Assign value at declaration is not yet implemented\n");
         }
 
+        panic("Vardecl not implemented\n");
         *result = node_new_vardecl(name, type, NULL);
         return loc;
 }
@@ -304,7 +308,7 @@ parser_start(Lex_Loc loc, Lex_Loc *end_loc)
         // errors for now.
 
         if (setjmp(error_buf)) {
-                panic("Jumped to error recovery but it's no yet implemented\n");
+                panic("Jumped to error recovery but it's not implemented\n");
         }
 
         Node *root = NULL;

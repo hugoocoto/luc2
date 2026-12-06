@@ -317,7 +317,7 @@ expr_print(Expr *self)
                 break;
 
         case ANDEXPR:
-                OPEN("ANDEXPR");
+                OPEN("AND");
                 expr_print(self->as.andexpr.lhs);
                 fprintf(stdout, " AND ");
                 expr_print(self->as.andexpr.rhs);
@@ -325,16 +325,21 @@ expr_print(Expr *self)
                 break;
 
         case OREXPR:
-                OPEN("OREXPR");
+                OPEN("OR");
                 expr_print(self->as.orexpr.lhs);
                 fprintf(stdout, " OR ");
                 expr_print(self->as.orexpr.rhs);
                 CLOSE();
                 break;
 
+        case GROUP:
+                OPEN("GROUP");
+                expr_print(self->as.group.inner);
+                CLOSE();
+                break;
+
         case ASSIGNMENT:
         case CALL:
-        case GROUP:
         case EXPR_NOT_ASSIGNED:
         case EXPR_INVALID:
         default:

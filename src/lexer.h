@@ -4,29 +4,13 @@
 #include "helpers.h"
 
 #define LIST_OF_LEXEMES(X)                                  \
-        X(LPARENT, "[(]")                                   \
+        X(SEMICOLON, ";")                                   \
+        X(LPARENT, "\\(")                                   \
         X(RPARENT, ")")                                     \
         X(LBRACE, "\\[")                                    \
         X(RBRACE, "]")                                      \
         X(LBRACKET, "\\{|(do)")                             \
         X(RBRACKET, "}|(end)")                              \
-        X(HASH, "#")                                        \
-        X(COMMA, ",")                                       \
-        X(MINUS, "-")                                       \
-        X(PLUS, "\\+")                                      \
-        X(SEMICOLON, ";")                                   \
-        X(COLON_COLON, "::")                                \
-        X(COLON, ":")                                       \
-        X(SLASH, "/")                                       \
-        X(STAR, "\\*")                                      \
-        X(BANG_EQUAL, "!=")                                 \
-        X(BANG, "!")                                        \
-        X(EQUAL_EQUAL, "==")                                \
-        X(EQUAL, "=")                                       \
-        X(GREATER_EQUAL, ">=")                              \
-        X(GREATER, ">")                                     \
-        X(LESS_EQUAL, "<=")                                 \
-        X(LESS, "<")                                        \
         X(AND, "(and)|(\\&\\&)")                            \
         X(CLASS, "class")                                   \
         X(ELSE, "else")                                     \
@@ -42,19 +26,36 @@
         X(RETURN, "return")                                 \
         X(TRUE, "true")                                     \
         X(WHILE, "while")                                   \
+        X(IDENTIFIER, "[a-zA-Z_][a-zA-Z_0-9]*")             \
+        X(STRING, "\"([^\"]|\\\")*\"")                      \
+        X(DECIMAL, "([0-9][_0-9]*\\.[_0-9]*)|(\\.[_0-9]*)") \
+        X(INTEGER, "[0-9][_0-9]*")                          \
+        X(DOT, "\\.")                                       \
+        X(COLON_COLON, "::")                                \
+        X(COLON, ":")                                       \
+        X(HASH, "#")                                        \
+        X(COMMA, ",")                                       \
+        /*X(MINUS_MINUS, "\\-\\-") */                       \
+        X(MINUS, "-")                                       \
+        X(PLUS_PLUS, "\\+\\+")                              \
+        X(PLUS, "\\+")                                      \
+        X(SLASH_SLASH, "//")                                \
+        X(SLASH, "/")                                       \
+        X(STAR, "\\*")                                      \
+        X(BANG_EQUAL, "!=")                                 \
+        X(BANG, "!")                                        \
+        X(EQUAL_EQUAL, "==")                                \
+        X(EQUAL, "=")                                       \
+        X(GREATER_EQUAL, ">=")                              \
+        X(SHIFT_RIGHT, ">>")                                \
+        X(GREATER, ">")                                     \
+        X(LESS_EQUAL, "<=")                                 \
+        X(SHIFT_LEFT, "<<")                                 \
+        X(LESS, "<")                                        \
         X(BITWISE_AND, "\\&")                               \
         X(BITWISE_OR, "\\|")                                \
         X(BITWISE_XOR, "\\^")                               \
         X(BITWISE_NOT, "~")                                 \
-        X(PLUS_PLUS, "\\+\\+")                              \
-        X(MINUS_MINUS, "--")                                \
-        X(SHIFT_LEFT, "<<")                                 \
-        X(SHIFT_RIGHT, ">>")                                \
-        X(IDENTIFIER, "[a-zA-Z_][a-zA-Z_0-9]*")             \
-        X(STRING, "\"([^\"]|\\\")*\"")                      \
-        X(DECIMAL, "([0-9][_0-9]*\\.[_0-9]*)|([.][_0-9]*)") \
-        X(INTEGER, "[0-9][_0-9]*")                          \
-        X(DOT, ".")                                         \
         X(END_OF_FILE, "$")
 
 // getters

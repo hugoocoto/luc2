@@ -8,6 +8,7 @@
 char *
 lexer_lexeme_type_repr(Lex_Type t)
 {
+        BACKTRACE();
         // I don't use a lookup table because clang formatting breaks when I
         // define the X macro for each element of the table (the [XXX] = "YYY",)
         switch (t) {
@@ -20,6 +21,7 @@ lexer_lexeme_type_repr(Lex_Type t)
 static Lex_Loc
 lex_avance(Lex_Loc loc, int len)
 {
+        BACKTRACE();
         if (len == 0) return loc;
 
         while (true) {
@@ -27,6 +29,7 @@ lex_avance(Lex_Loc loc, int len)
                 assert(current_char == loc.ptr_to.line[loc.number_of.offset]);
 
                 if (current_char == '\n') {
+                        panic("It should never be here");
                         // avance by 1 char and jump to the new line
                         loc.ptr_to.line += loc.number_of.offset + 1;
                         loc.ptr_to.lexeme = loc.ptr_to.line;
@@ -36,17 +39,17 @@ lex_avance(Lex_Loc loc, int len)
                 }
 
                 if (isspace(current_char)) {
+                        panic("It should never be here");
                         // avance by 1 char
                         loc.ptr_to.lexeme += 1;
                         loc.number_of.offset += 1;
                         continue;
                 }
 
-                // assert(current_char != 0);
-                // assert(current_char != EOF);
                 break;
         }
-        /* avance by 1 char */
+
+        /* avance by len char */
         loc.ptr_to.lexeme += len;
         loc.number_of.offset += len;
 
@@ -70,8 +73,6 @@ lex_avance(Lex_Loc loc, int len)
                         continue;
                 }
 
-                // assert(current_char != 0);
-                // assert(current_char != EOF);
                 break;
         }
 
@@ -81,6 +82,7 @@ lex_avance(Lex_Loc loc, int len)
 static bool
 loc_is_valid(Lex_Loc loc)
 {
+        BACKTRACE();
         if (loc.ptr_to.lexeme == NULL ||
             loc.ptr_to.file == NULL ||
             loc.ptr_to.line == NULL) {
@@ -115,18 +117,21 @@ loc_is_valid(Lex_Loc loc)
 
 LIST_OF_LEXEMES(LOL_DEFINE_REGEX_WRAPPERS)
 
-#define LOL_REGEX_MATCH_OR_ELSE(name, ...)                                \
-        if (regex_match(loc.ptr_to.lexeme, name##_get_regex(), &len)) {   \
-                Lex_Loc current_loc = loc;                                \
-                return LEXEME(.length   = len,                            \
-                              .location = current_loc,                    \
-                              .type     = LOL_TO_ENUM_NAME(name,          \
-                                                           __VA_ARGS__)); \
+#define LOL_REGEX_MATCH_OR_ELSE(name, ...)                                      \
+        if (regex_match(loc.ptr_to.lexeme, name##_get_regex(), &len)) {         \
+                /*printf("Match: %.*s (len %d) @%p (Type: %s)\n",               \
+                                     len, loc.ptr_to.lexeme,                    \
+                                     len, loc.ptr_to.lexeme,                    \
+                                     lexer_lexeme_type_repr(name)); */          \
+                return LEXEME(.length   = len,                                  \
+                              .location = loc,                                  \
+                              .type     = LOL_TO_ENUM_NAME(name, __VA_ARGS__)); \
         }
 
 static bool
 regex_match(const char *text, regex_t *regex, int *match_len)
 {
+        // BACKTRACE();
         regmatch_t pmatch;
         if (regexec(regex, text, 1, &pmatch, 0)) return false;
         // DBG(pmatch.rm_so, "%d");
@@ -139,6 +144,7 @@ regex_match(const char *text, regex_t *regex, int *match_len)
 PUBLIC_API void
 lexer_report_loc(Lex_Loc loc, int underline_chars)
 {
+        BACKTRACE();
         if (!loc_is_valid(loc)) {
                 panic("Invalid location: locators are null\n");
         }
@@ -169,15 +175,16 @@ lexer_report_loc(Lex_Loc loc, int underline_chars)
 void
 lexer_consume(Lex_Loc *loc)
 {
-        // tricky stuff. Do not try this at home
+        BACKTRACE();
         Lexeme l = lexer_get(*loc);
-        lex_avance(l.location, l.length);
+        *loc     = lex_avance(*loc, l.length);
         assert(*l.location.ptr_to.lexeme != 0);
 }
 
 Lexeme
 lexer_get(Lex_Loc loc)
 {
+        BACKTRACE();
         if (!loc_is_valid(loc)) {
                 panic("Invalid location: locators are null\n");
         }
@@ -186,7 +193,7 @@ lexer_get(Lex_Loc loc)
         if (isspace(current_char)) panic("spaces must be already jumped\n");
 
 
-        int len;
+        int len = 0;
         LIST_OF_LEXEMES(LOL_REGEX_MATCH_OR_ELSE)
 
         // This case is already covered by the regex if END_OF_FILE regex is "$"
@@ -198,21 +205,23 @@ lexer_get(Lex_Loc loc)
         }
 
         lexer_report_loc(loc, 1);
-        panic("Lexeme '%c' does not match any type at line %d, offset %d\n",
+        panic("Lexeme '%c' does not match any regex at line %d, offset %d\n",
               current_char, loc.number_of.line + 1, loc.number_of.offset + 1);
 }
 
 PUBLIC_API Lexeme
 lexer_get_and_consume(Lex_Loc *loc)
 {
+        BACKTRACE();
         Lexeme lex = lexer_get(*loc);
-        *loc       = lex_avance(lex.location, lex.length);
+        *loc       = lex_avance(*loc, lex.length);
         return lex;
 }
 
 PUBLIC_API Lexeme
 lexer_expect_consume_and_get(Lex_Loc *loc, Lex_Type expected, jmp_buf jmpbuf, int jmpval)
 {
+        BACKTRACE();
         Lexeme l = lexer_get_and_consume(loc);
         if (l.type == expected) return l;
 
@@ -224,6 +233,7 @@ lexer_expect_consume_and_get(Lex_Loc *loc, Lex_Type expected, jmp_buf jmpbuf, in
 PUBLIC_API bool
 lexer_match_type(Lex_Loc loc, Lex_Type type, Lexeme __nullable *lex)
 {
+        BACKTRACE();
         Lexeme l = lexer_get(loc);
         if (lex) *lex = l;
         return l.type == type;
@@ -232,10 +242,11 @@ lexer_match_type(Lex_Loc loc, Lex_Type type, Lexeme __nullable *lex)
 PUBLIC_API bool
 lexer_consume_if_match_type(Lex_Loc *loc, Lex_Type type, Lexeme __nullable *lex)
 {
+        BACKTRACE();
         Lexeme l;
         if (lexer_match_type(*loc, type, &l)) {
                 if (lex) *lex = l;
-                *loc = lex_avance(l.location, l.length);
+                *loc = lex_avance(*loc, l.length);
                 return true;
         }
         return false;
@@ -244,6 +255,7 @@ lexer_consume_if_match_type(Lex_Loc *loc, Lex_Type type, Lexeme __nullable *lex)
 PUBLIC_API Lex_Loc
 lexer_start(const char *file_content)
 {
+        BACKTRACE();
         Lex_Loc loc = {
                 .number_of.line   = 0,
                 .number_of.offset = 0,
@@ -258,6 +270,7 @@ lexer_start(const char *file_content)
 void
 lexer_print_lexeme(Lexeme lex)
 {
+        BACKTRACE();
         printf("[%3d:%-3d] %s: '%.*s' (lenght %d)\n",
                lex.location.number_of.line + 1,
                lex.location.number_of.offset + 1,
