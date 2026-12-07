@@ -1,5 +1,4 @@
-#include "helpers.h"
-#include "parser.h"
+#include "emit.h"
 
 #include <assert.h>
 #include <stdarg.h>
@@ -21,6 +20,7 @@ main(__unused int argc, __unused char **argv)
 
         __unused Node *root = parser_start(loc2, NULL);
         parser_print_ast(root);
+        emit(root);
 
         free(file_contents);
 

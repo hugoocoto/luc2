@@ -44,10 +44,10 @@ static _Noreturn void
 raise_expect_expression_error(Lex_Loc loc)
 {
         // This thing breaks the non-entrant thing because it always jumps to
-        // the same place. Maybe it's ok, but not sure. For example the things
-        // that have to return NULL on error, if they jump they break all the
-        // logic. My idea of run cases in parallel and then pick the one that
-        // succeed might be broken now.
+        // the same place. Maybe it's ok, but I'm not sure. For example the
+        // things that have to return NULL on error, if they jump they break all
+        // the logic of my idea of run cases in parallel and then pick the one
+        // that succeed might be broken now.
         extern jmp_buf error_buf;
         Lexeme lex = lexer_get(loc);
         error("Expected expression, but '%.*s' found\n",
