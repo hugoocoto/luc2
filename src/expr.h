@@ -7,6 +7,10 @@
 typedef struct Expr Expr;
 typedef DA(Expr *) List_of_Expr;
 
+/* The aim is to move almost all statements to here so they are expressions too.
+ * For example if/else, block, declarations... So it improves usability
+ */
+
 #define LIST_OF_EXPRESSIONS(X)                                          \
         X(ASSIGNMENT, assignment, Lexeme, lhs, Expr *, rhs)             \
         X(ANDEXPR, andexpr, Expr *, lhs, Expr *, rhs)                   \
@@ -65,8 +69,14 @@ struct Expr {
         } as;
 };
 
-Lex_Loc parser_get_expr(Lex_Loc loc, Expr **result);
-void expr_print(Expr *);
-char *parser_expr_type_repr(Expr_Type t);
+// Return the location after the expression *result or *resut==NULL if there
+// isn't a expression in loc.
+PUBLIC_API Lex_Loc expr_get(Lex_Loc loc, Expr **result);
+
+// Print like printf("...") without newline so you can embed it
+PUBLIC_API void expr_print(Expr *);
+
+// Get a constant string representation of the type t.
+PUBLIC_API char *expr_type_repr(Expr_Type t);
 
 #endif // !EXPR_H_

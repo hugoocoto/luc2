@@ -158,7 +158,7 @@ compiler_stmt_get_vardecl(Lex_Loc loc, Node **result)
 
         Expr *value = NULL;
         if (lexer_consume_if_match_type(&loc, EQUAL, NULL)) {
-                loc = parser_get_expr(loc, &value);
+                loc = expr_get(loc, &value);
                 if (value == NULL) {
                         Lexeme lex = lexer_get(loc);
                         error("Expected expression, found %s\n", lexer_lexeme_type_repr(lex.type));
@@ -234,7 +234,7 @@ compiler_stmt_get_exprstmt(Lex_Loc loc, Node **result)
         Expr *expr;
         Lex_Loc loc0 = loc;
 
-        loc = parser_get_expr(loc, &expr);
+        loc = expr_get(loc, &expr);
         if (!expr) {
                 return loc0;
         }

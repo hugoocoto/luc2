@@ -5,41 +5,6 @@
 #include <setjmp.h>
 #include <stdarg.h>
 
-
-_Noreturn void
-raise_expect_expression_error(Lex_Loc loc)
-{
-        extern jmp_buf error_buf;
-        Lexeme lex = lexer_get(loc);
-        error("Expected expression, but '%.*s' found\n",
-              lex.length, lex.location.ptr_to.lexeme);
-        lexer_report_loc(lex.location, lex.length);
-        longjmp(error_buf, 1);
-}
-
-#define LOE_DEFINE_EXPR_NEW_BY_TYPE(upper, lower, ...)                       \
-        static __unused Expr *expr_new_##lower(FUNCTION_PARAMS(__VA_ARGS__)) \
-        {                                                                    \
-                Expr *expr = calloc(1, sizeof(Expr));                        \
-                expr->type = upper;                                          \
-                EXPR_ASSIGNMENTS_FROM_PARAMS(upper, lower, __VA_ARGS__);     \
-                return expr;                                                 \
-        }
-
-LIST_OF_EXPRESSIONS(LOE_DEFINE_EXPR_NEW_BY_TYPE)
-
-char *
-parser_expr_type_repr(Expr_Type t)
-{
-        // I don't use a lookup table because clang formatting breaks when I
-        // define the X macro for each element of the table (the [XXX] = "YYY",)
-        switch (t) {
-                LIST_OF_EXPRESSIONS(LOE_NAME_TO_SWITCH_CASE_THEN_REPR)
-        default:
-                panic("Unknown expr type %d\n", t);
-        }
-}
-
 static Lex_Loc expr_get_assignment(Lex_Loc loc, Expr **result);
 static Lex_Loc expr_get_andexpr(Lex_Loc loc, Expr **result);
 static Lex_Loc expr_get_orexpr(Lex_Loc loc, Expr **result);
@@ -52,9 +17,48 @@ static Lex_Loc expr_get_call(Lex_Loc loc, Expr **result);
 static Lex_Loc expr_get_group(Lex_Loc loc, Expr **result);
 static Lex_Loc expr_get_literal(Lex_Loc loc, Expr **result);
 
+#define LOE_DEFINE_EXPR_NEW_BY_TYPE(upper, lower, ...)                       \
+        static __unused Expr *expr_new_##lower(FUNCTION_PARAMS(__VA_ARGS__)) \
+        {                                                                    \
+                Expr *expr = calloc(1, sizeof(Expr));                        \
+                expr->type = upper;                                          \
+                EXPR_ASSIGNMENTS_FROM_PARAMS(upper, lower, __VA_ARGS__);     \
+                return expr;                                                 \
+        }
+
+LIST_OF_EXPRESSIONS(LOE_DEFINE_EXPR_NEW_BY_TYPE)
+
+PUBLIC_API char *
+expr_type_repr(Expr_Type t)
+{
+        // I don't use a lookup table because clang formatting breaks when I
+        // define the X macro for each element of the table (the [XXX] = "YYY",)
+        switch (t) {
+                LIST_OF_EXPRESSIONS(LOE_NAME_TO_SWITCH_CASE_THEN_REPR)
+        default:
+                panic("Unknown expr type %d\n", t);
+        }
+}
+
+static _Noreturn void
+raise_expect_expression_error(Lex_Loc loc)
+{
+        // This thing breaks the non-entrant thing because it always jumps to
+        // the same place. Maybe it's ok, but not sure. For example the things
+        // that have to return NULL on error, if they jump they break all the
+        // logic. My idea of run cases in parallel and then pick the one that
+        // succeed might be broken now.
+        extern jmp_buf error_buf;
+        Lexeme lex = lexer_get(loc);
+        error("Expected expression, but '%.*s' found\n",
+              lex.length, lex.location.ptr_to.lexeme);
+        lexer_report_loc(lex.location, lex.length);
+        longjmp(error_buf, 1);
+}
+
 // - expr -> assignment
-Lex_Loc
-parser_get_expr(Lex_Loc loc, Expr **result)
+PUBLIC_API Lex_Loc
+expr_get(Lex_Loc loc, Expr **result)
 {
         *result = NULL;
         return expr_get_assignment(loc, result);
@@ -72,7 +76,7 @@ expr_get_assignment(Lex_Loc loc, Expr **result)
                         // start with IDENTIFIER but has no EQUAL
                         return expr_get_andexpr(loc0, result);
                 }
-                loc = parser_get_expr(loc, &rhs);
+                loc = expr_get(loc, &rhs);
                 if (rhs == NULL) {
                         raise_expect_expression_error(loc);
                 }
@@ -97,7 +101,6 @@ expr_get_andexpr(Lex_Loc loc, Expr **result)
                 *result = expr_new_andexpr(*result, rhs);
                 return loc;
         }
-
         return loc;
 }
 
@@ -219,25 +222,19 @@ static Lex_Loc
 expr_get_call(Lex_Loc loc, Expr **result)
 {
         loc = expr_get_group(loc, result);
-
-        // why????????
-        if (*result == NULL) {
-                return loc;
-        }
-
+        if (*result == NULL) return loc;
         if (lexer_consume_if_match_type(&loc, LPARENT, NULL)) {
                 Expr *param;
                 *result = expr_new_call(*result, (List_of_Expr) { 0 });
                 do {
                         param = NULL;
-                        loc   = parser_get_expr(loc, &param);
+                        loc   = expr_get(loc, &param);
                         if (param) da_append(&(*result)->as.call.params, param);
                         if (!lexer_consume_if_match_type(&loc, COMMA, NULL) &&
                             !lexer_match_type(loc, RPARENT, NULL)) {
                                 raise_expect_expression_error(loc);
                         }
                 } while (param);
-
                 if (!lexer_consume_if_match_type(&loc, RPARENT, NULL)) {
                         raise_expect_expression_error(loc);
                 }
@@ -250,7 +247,7 @@ static Lex_Loc
 expr_get_group(Lex_Loc loc, Expr **result)
 {
         if (lexer_consume_if_match_type(&loc, LPARENT, NULL)) {
-                loc = parser_get_expr(loc, result);
+                loc = expr_get(loc, result);
                 if (*result == NULL) {
                         raise_expect_expression_error(loc);
                 }
@@ -283,7 +280,7 @@ expr_get_literal(Lex_Loc loc, Expr **result)
 #define OPEN(x, ...) fprintf(stdout, COLOR(FG(PURPLE)) x COLOR(RESET) "( ", ##__VA_ARGS__);
 #define CLOSE() fprintf(stdout, " )");
 
-void
+PUBLIC_API void
 expr_print(Expr *self)
 {
         if (self == NULL) return;
@@ -391,6 +388,6 @@ expr_print(Expr *self)
         case EXPR_INVALID:
         default:
                 panic("Branch %s not implemented\n",
-                      parser_expr_type_repr(self->type));
+                      expr_type_repr(self->type));
         }
 }
