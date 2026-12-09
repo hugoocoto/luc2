@@ -15,6 +15,11 @@ all: $(OUT) run
 .PHONY: run
 run: $(OUT)
 	./$(OUT)
+	cat test.ssa
+	@ qbe -o test.s test.ssa
+	@ cc test.s -o test
+	./test
+	@ echo "status: $$?"
 
 $(OUT): $(OBJ) 
 	$(CC) $(LDFLAGS) $(OBJ) $(LDLIBS) -o $@

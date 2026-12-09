@@ -257,6 +257,36 @@ lexer_lexeme_type_repr(Lex_Type t)
         }
 }
 
+double
+lex_parse_double(Lexeme lex)
+{
+        // pray to not get overflowed
+        double n = 0;
+        int i    = 0;
+        double p = 1;
+        for (; i < lex.length; i++) {
+                if (lex.location.ptr_to.lexeme[i] == '_') continue;
+                if (lex.location.ptr_to.lexeme[i] == '.') {
+                        i++; // consume dot
+                        break;
+                }
+
+                if (!isdigit(lex.location.ptr_to.lexeme[i])) panic("Lex '%.*s' is not a digit\n", lex.length,
+                                                                   lex.location.ptr_to.lexeme);
+                n *= 10;
+                n += lex.location.ptr_to.lexeme[i] - '0';
+        }
+
+        for (; i < lex.length; i++) {
+                if (lex.location.ptr_to.lexeme[i] == '_') continue;
+                if (!isdigit(lex.location.ptr_to.lexeme[i])) panic("Lex '%.*s' is not a digit\n", lex.length,
+                                                                   lex.location.ptr_to.lexeme);
+                p /= 10;
+                n += (lex.location.ptr_to.lexeme[i] - '0') * p;
+        }
+        return n;
+}
+
 long
 lex_parse_long(Lexeme lex)
 {

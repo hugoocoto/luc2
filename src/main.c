@@ -20,7 +20,12 @@ main(__unused int argc, __unused char **argv)
 
         __unused Node *root = parser_start(loc2, NULL);
         parser_print_ast(root);
-        emit(root);
+
+        Emit_Ctx ctx = {
+                .indent = 0,
+                .file   = fopen("test.ssa", "w") ?: stdout,
+        };
+        emit(&ctx, root);
 
         free(file_contents);
 

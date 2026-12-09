@@ -1,0 +1,12 @@
+.text
+.balign 16
+.globl main
+main:
+	endbr64
+	movl $0, %eax
+	ret
+.type main, @function
+.size main, .-main
+/* end function main */
+
+.section .note.GNU-stack,"",@progbits

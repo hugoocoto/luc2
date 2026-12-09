@@ -1,0 +1,6 @@
+export function w $main() {
+@start
+    %var0 =d add 1, 1
+    ret 0
+}
+

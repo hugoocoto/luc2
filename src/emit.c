@@ -1,3 +1,9 @@
+/*
+ * TODO: implement type system
+ *
+ */
+
+
 #include "emit.h"
 #include "expr.h"
 #include "lexer.h"
@@ -7,21 +13,6 @@
 #include <assert.h>
 #include <stdarg.h>
 
-typedef struct Emit_Ctx Emit_Ctx;
-typedef struct Emit_Obj Emit_Obj;
-
-struct Emit_Ctx {
-        int indent;
-        FILE *file;
-        int var_count;
-};
-
-struct Emit_Obj {
-        // type?
-        int var_id;
-};
-#define EMIT_OBJ(...) ((Emit_Obj) { __VA_ARGS__ })
-
 // indent increment/decrement for IR write
 #define INDENT_INC 4
 
@@ -30,10 +21,17 @@ struct Emit_Obj {
                                  FUNCTION_PARAMS_START_WITH_COMMA(__VA_ARGS__));
 LIST_OF_NODES(LON_TO_EMIT_DECLARATION)
 
-#define LON_TO_CASE_THEN_EMIT(u, l, ...)                                                 \
-        case LON_GET_NAME(u, l, __VA_ARGS__):                                            \
-                emit_##l(&ctx LON_TO_FUNCTION_ARGS_START_WITH_COMMA(u, l, __VA_ARGS__)); \
+#define LON_TO_CASE_THEN_EMIT(u, l, ...)                                                \
+        case LON_GET_NAME(u, l, __VA_ARGS__):                                           \
+                emit_##l(ctx LON_TO_FUNCTION_ARGS_START_WITH_COMMA(u, l, __VA_ARGS__)); \
                 break;
+
+__unused static char *
+get_var_name()
+{
+        static int counter = 0;
+        return format("var%d", counter++);
+}
 
 static int
 emitln(Emit_Ctx *ctx, const char *fmt, ...)
@@ -67,12 +65,8 @@ outdent(Emit_Ctx *ctx)
 }
 
 void
-emit(Node *node)
+emit(Emit_Ctx *ctx, Node *node)
 {
-        Emit_Ctx ctx = {
-                .indent = 0,
-                .file   = stdout,
-        };
         switch (node->type) {
                 LIST_OF_NODES(LON_TO_CASE_THEN_EMIT)
         default: panic("emit: case %s not implemented\n",
@@ -85,15 +79,16 @@ emit_program(Emit_Ctx __unused *ctx, __attribute__((__unused__)) Node_List stmts
 {
         // we define main to test, then user is going to define it
         emitln(ctx, "export function w $main() {");
+        emitln(ctx, "@start");
         indent(ctx);
+        da_foreach(node, stmts)
+        {
+                emit(ctx, *node);
+        }
         emitln(ctx, "ret 0");
         outdent(ctx);
         emitln(ctx, "}");
         emitln(ctx, "");
-        da_foreach(node, stmts)
-        {
-                emit(*node);
-        }
         return EMIT_OBJ(0);
 }
 
@@ -144,18 +139,19 @@ emit_literal(Emit_Ctx __unused *ctx, __attribute__((__unused__)) Lexeme value)
 {
         switch (value.type) {
         case INTEGER: {
-                int var0 = ctx->var_count++;
-                long n   = lex_parse_long(value);
-                emitln(ctx, "l %%expr%d = %d", var0, n);
-                return EMIT_OBJ(.var_id = var0);
+                long n = lex_parse_long(value);
+                return EMIT_OBJ(.var_name = format("%ld", n));
+        }
+
+        case DECIMAL: {
+                double n = lex_parse_double(value);
+                return EMIT_OBJ(.var_name = format("d_%lf", n));
         }
 
         default:
                 panic("%s: branch %s not implemented\n", __FUNCTION__, lexer_lexeme_type_repr(value.type));
         }
-        return (Emit_Obj) {
-                .var_id = ctx->var_count,
-        };
+        panic("Unreachable\n");
 }
 
 static Emit_Obj
@@ -163,17 +159,34 @@ emit_exprstmt(Emit_Ctx __unused *ctx, __attribute__((__unused__)) Expr *value)
 {
         assert(value);
         switch (value->type) {
-        case GROUP:
-                // this is not recursion
+        case GROUP: // this is not recursion
                 return emit_exprstmt(ctx, value->as.group.inner);
+
         case LITERAL:
                 return emit_literal(ctx, value->as.literal.value);
+
+        case TERM:
+                switch (value->as.term.op.type) {
+                case PLUS: {
+                        char *varname = get_var_name();
+                        Emit_Obj lhs  = emit_exprstmt(ctx, value->as.term.lhs);
+                        Emit_Obj rhs  = emit_exprstmt(ctx, value->as.term.rhs);
+                        char *type    = "d"; // todo
+                        emitln(ctx, "%%%s =%s add %s, %s", varname, type, lhs.var_name, rhs.var_name);
+                        return EMIT_OBJ(.var_name = varname, );
+                }
+
+                default: panic("unsupported term operator %.*s (%s)\n",
+                               value->as.term.op.length,
+                               value->as.term.op.location.ptr_to.lexeme,
+                               lexer_lexeme_type_repr(value->as.term.op.type));
+                }
+
         case ASSIGNMENT:
         case ANDEXPR:
         case OREXPR:
         case EQUALITY:
         case COMPARISON:
-        case TERM:
         case FACTOR:
         case UNARY:
         case CALL:

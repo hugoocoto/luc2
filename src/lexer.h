@@ -117,5 +117,6 @@ void lexer_report_loc(Lex_Loc loc, int underline_chars);
 char *lexer_lexeme_type_repr(Lex_Type t);
 
 long lex_parse_long(Lexeme);
+double lex_parse_double(Lexeme);
 
 #endif // !LEXER_H_
