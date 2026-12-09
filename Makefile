@@ -4,7 +4,7 @@ OBJ     = $(SRC:%.c=$(BUILD)/%.o)
 BUILD   = build
 HEADERS = $(wildcard src/*.h)
 CC      = gcc
-CFLAGS  = -Wall -Wextra -Werror -ggdb
+CFLAGS  = -Wall -Wextra -Werror -ggdb -Wno-error=infinite-recursion
 LDFLAGS =
 LDLIBS  =
 CLANG_FORMAT = clang-format

@@ -1,73 +1,65 @@
 #include "lexer.h"
 #include "helpers.h"
+
 #include <assert.h>
 #include <ctype.h>
 #include <regex.h>
 #include <stdio.h>
 
-static Lex_Loc
-lex_avance(Lex_Loc loc, int len)
+static void
+jmp_over_spaces(Lex_Loc *loc)
 {
-        if (len == 0) return loc;
-
         while (true) {
-                char current_char = *loc.ptr_to.lexeme;
-                assert(current_char == loc.ptr_to.line[loc.number_of.offset]);
+                char current_char = *loc->ptr_to.lexeme;
+                assert(current_char == loc->ptr_to.line[loc->number_of.offset]);
 
-                // if (current_char == EOF) return loc;
+                if (current_char == EOF) break;
+
+                if (current_char == '#') {
+                        for (;;) {
+                                char c = loc->ptr_to.line[loc->number_of.offset];
+                                if (c == '\n' || c == 0 || c == EOF) {
+                                        break;
+                                }
+                                loc->ptr_to.lexeme += 1;
+                                loc->number_of.offset += 1;
+                        }
+                        continue;
+                }
+
 
                 if (current_char == '\n') {
-                        panic("It should never be here");
                         // avance by 1 char and jump to the new line
-                        loc.ptr_to.line += loc.number_of.offset + 1;
-                        loc.ptr_to.lexeme = loc.ptr_to.line;
-                        loc.number_of.line += 1;
-                        loc.number_of.offset = 0;
+                        loc->ptr_to.line += loc->number_of.offset + 1;
+                        loc->ptr_to.lexeme = loc->ptr_to.line;
+                        loc->number_of.line += 1;
+                        loc->number_of.offset = 0;
                         continue;
                 }
 
                 if (isspace(current_char)) {
-                        panic("It should never be here");
                         // avance by 1 char
-                        loc.ptr_to.lexeme += 1;
-                        loc.number_of.offset += 1;
+                        loc->ptr_to.lexeme += 1;
+                        loc->number_of.offset += 1;
                         continue;
                 }
 
                 break;
         }
+}
 
-        /* avance by len char */
+static Lex_Loc
+lex_avance(Lex_Loc loc, int len)
+{
+        jmp_over_spaces(&loc);
+
+        /* avance by len char. May overflow */
         for (int i = 0; i < len; i++) {
-                // if (*loc.ptr_to.lexeme == EOF) return loc;
                 loc.ptr_to.lexeme += 1;
                 loc.number_of.offset += 1;
         }
 
-        while (true) {
-                char current_char = *loc.ptr_to.lexeme;
-                assert(current_char == loc.ptr_to.line[loc.number_of.offset]);
-
-                // if (current_char == EOF) return loc;
-
-                if (current_char == '\n') {
-                        // avance by 1 char and jump to the new line
-                        loc.ptr_to.line += loc.number_of.offset + 1;
-                        loc.ptr_to.lexeme = loc.ptr_to.line;
-                        loc.number_of.line += 1;
-                        loc.number_of.offset = 0;
-                        continue;
-                }
-
-                if (isspace(current_char)) {
-                        // avance by 1 char
-                        loc.ptr_to.lexeme += 1;
-                        loc.number_of.offset += 1;
-                        continue;
-                }
-
-                break;
-        }
+        jmp_over_spaces(&loc);
 
         return loc;
 }
@@ -173,24 +165,16 @@ lexer_consume(Lex_Loc *loc)
 PUBLIC_API Lexeme
 lexer_get(Lex_Loc loc)
 {
-again:
         if (!loc_is_valid(loc)) {
                 panic("Invalid location: locators are null\n");
         }
 
-        char current_char = loc.ptr_to.line[loc.number_of.offset];
-        if (isspace(current_char)) panic("spaces must be already jumped\n");
+        jmp_over_spaces(&loc);
 
-        if (current_char == '#') {
-                for (int i = 0;; i++) {
-                        char c = loc.ptr_to.line[i];
-                        if (c == '\n' || c == 0 || c == EOF) {
-                                loc = lex_avance(loc, i + 1); // this is not i+1
-                                break;
-                        }
-                }
-                goto again;
-        }
+        char current_char = loc.ptr_to.line[loc.number_of.offset];
+
+
+        if (isspace(current_char)) panic("spaces must be already jumped\n");
 
         int len = 0;
         LIST_OF_LEXEMES(LOL_REGEX_MATCH_OR_ELSE)
@@ -271,4 +255,19 @@ lexer_lexeme_type_repr(Lex_Type t)
         default:
                 panic("Unknown token type %d\n", t);
         }
+}
+
+long
+lex_parse_long(Lexeme lex)
+{
+        // pray to not get overflowed
+        long n = 0;
+        for (int i = 0; i < lex.length; i++) {
+                if (lex.location.ptr_to.lexeme[i] == '_') continue;
+                if (!isdigit(lex.location.ptr_to.lexeme[i])) panic("Lex '%.*s' is not a digit\n", lex.length,
+                                                                   lex.location.ptr_to.lexeme);
+                n *= 10;
+                n += lex.location.ptr_to.lexeme[i] - '0';
+        }
+        return n;
 }

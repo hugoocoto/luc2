@@ -1,4 +1,6 @@
 #include "emit.h"
+#include "expr.h"
+#include "lexer.h"
 #include "parser.h"
 #include "symbol_tables.h"
 
@@ -11,12 +13,14 @@ typedef struct Emit_Obj Emit_Obj;
 struct Emit_Ctx {
         int indent;
         FILE *file;
+        int var_count;
 };
 
 struct Emit_Obj {
-        int placeholder;
+        // type?
+        int var_id;
 };
-#define EMIT_OBJ(...) ((Emit_Obj) {})
+#define EMIT_OBJ(...) ((Emit_Obj) { __VA_ARGS__ })
 
 // indent increment/decrement for IR write
 #define INDENT_INC 4
@@ -136,9 +140,46 @@ emit_assert(Emit_Ctx __unused *ctx)
 }
 
 static Emit_Obj
+emit_literal(Emit_Ctx __unused *ctx, __attribute__((__unused__)) Lexeme value)
+{
+        switch (value.type) {
+        case INTEGER: {
+                int var0 = ctx->var_count++;
+                long n   = lex_parse_long(value);
+                emitln(ctx, "l %%expr%d = %d", var0, n);
+                return EMIT_OBJ(.var_id = var0);
+        }
+
+        default:
+                panic("%s: branch %s not implemented\n", __FUNCTION__, lexer_lexeme_type_repr(value.type));
+        }
+        return (Emit_Obj) {
+                .var_id = ctx->var_count,
+        };
+}
+
+static Emit_Obj
 emit_exprstmt(Emit_Ctx __unused *ctx, __attribute__((__unused__)) Expr *value)
 {
-        panic("%s body not implemented\n", __FUNCTION__);
+        assert(value);
+        switch (value->type) {
+        case GROUP:
+                // this is not recursion
+                return emit_exprstmt(ctx, value->as.group.inner);
+        case LITERAL:
+                return emit_literal(ctx, value->as.literal.value);
+        case ASSIGNMENT:
+        case ANDEXPR:
+        case OREXPR:
+        case EQUALITY:
+        case COMPARISON:
+        case TERM:
+        case FACTOR:
+        case UNARY:
+        case CALL:
+        default: panic("%s with expr type %s not implemented\n", __FUNCTION__, expr_type_repr(value->type));
+        }
+        panic("%s: unreachable\n", __FUNCTION__);
 }
 
 static Emit_Obj
