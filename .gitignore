@@ -1,2 +1,5 @@
 /build/
 luc
+/test
+/test.s
+/test.ssa
