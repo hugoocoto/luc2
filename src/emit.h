@@ -3,19 +3,14 @@
 
 #include "helpers.h"
 #include "parser.h"
+#include "type.h"
 
 typedef struct Emit_Ctx Emit_Ctx;
 typedef struct Emit_Obj Emit_Obj;
-typedef struct Type Type;
 
 struct Emit_Ctx {
         int indent;
         FILE *file;
-};
-
-struct Type {
-        // todo
-        enum { TYPE_UNKNOWN } type;
 };
 
 struct Emit_Obj {

@@ -3,6 +3,7 @@
 
 #include "bt.h"
 #include "helpers.h"
+#include "type.h"
 
 typedef struct Symbol {
         int whatever;
@@ -21,14 +22,9 @@ void symbol_drop_scope(Sym_Table *table);
 void symbol_add_scope(Sym_Table *table);
 void symbol_table_print(Sym_Table *table);
 
-#define LIST_OF_TYPES(X) \
-        X(str)           \
-        X(int)           \
-        X(double)
-
 
 // tmp until I add more info here
-#define PRELOAD_TYPES(name, ...)                              \
+#define PRELOAD_TYPES(name, kwordname, ...)                   \
         if (symbol_declare(table, #name, #name)) {            \
                 panic("Symbol " #name " already declared\n"); \
         }

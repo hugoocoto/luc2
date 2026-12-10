@@ -1,14 +1,9 @@
-/*
- * TODO: implement type system
- *
- */
-
-
 #include "emit.h"
 #include "expr.h"
 #include "lexer.h"
 #include "parser.h"
 #include "symbol_tables.h"
+#include "type.h"
 
 #include <assert.h>
 #include <stdarg.h>
@@ -89,7 +84,7 @@ emit_program(Emit_Ctx __unused *ctx, __attribute__((__unused__)) Node_List stmts
         outdent(ctx);
         emitln(ctx, "}");
         emitln(ctx, "");
-        return EMIT_OBJ(0);
+        return EMIT_OBJ("function main", 0);
 }
 
 static Emit_Obj
@@ -140,18 +135,38 @@ emit_literal(Emit_Ctx __unused *ctx, __attribute__((__unused__)) Lexeme value)
         switch (value.type) {
         case INTEGER: {
                 long n = lex_parse_long(value);
-                return EMIT_OBJ(.var_name = format("%ld", n));
+                return EMIT_OBJ(.var_name = format("%ld", n), .type = TYPE_INTEGER);
         }
 
         case DECIMAL: {
                 double n = lex_parse_double(value);
-                return EMIT_OBJ(.var_name = format("d_%lf", n));
+                return EMIT_OBJ(.var_name = format("d_%lf", n), .type = TYPE_DECIMAL);
         }
 
         default:
                 panic("%s: branch %s not implemented\n", __FUNCTION__, lexer_lexeme_type_repr(value.type));
         }
         panic("Unreachable\n");
+}
+
+static Emit_Obj
+emit_binop(Emit_Ctx __unused *ctx, Lex_Type op, Expr *l, Expr *r)
+{
+        Emit_Obj lhs  = emit_exprstmt(ctx, l);
+        Emit_Obj rhs  = emit_exprstmt(ctx, r);
+        char *varname = get_var_name();
+        Type compatible_type;
+        if (!type_is_compatible_for_binop(PLUS, lhs.type, rhs.type, &compatible_type)) {
+                panic("Operation %s is not inplemented for %s and %s\n",
+                      lexer_lexeme_type_repr(op),
+                      type_type_repr(lhs.type),
+                      type_type_repr(rhs.type));
+        }
+        char *trepr = type_get_qbe_repr(compatible_type);
+        if (compatible_type != lhs.type) panic("Cast not implemented");
+        if (compatible_type != rhs.type) panic("Cast not implemented");
+        emitln(ctx, "%%%s =%s add %s, %s", varname, trepr, lhs.var_name, rhs.var_name);
+        return EMIT_OBJ(.var_name = format("%%%s", varname), .type = compatible_type);
 }
 
 static Emit_Obj
@@ -167,14 +182,11 @@ emit_exprstmt(Emit_Ctx __unused *ctx, __attribute__((__unused__)) Expr *value)
 
         case TERM:
                 switch (value->as.term.op.type) {
-                case PLUS: {
-                        char *varname = get_var_name();
-                        Emit_Obj lhs  = emit_exprstmt(ctx, value->as.term.lhs);
-                        Emit_Obj rhs  = emit_exprstmt(ctx, value->as.term.rhs);
-                        char *type    = "d"; // todo
-                        emitln(ctx, "%%%s =%s add %s, %s", varname, type, lhs.var_name, rhs.var_name);
-                        return EMIT_OBJ(.var_name = varname, );
-                }
+                case PLUS:
+                case MINUS:
+                        return emit_binop(ctx, value->as.term.op.type,
+                                          value->as.term.lhs,
+                                          value->as.term.rhs);
 
                 default: panic("unsupported term operator %.*s (%s)\n",
                                value->as.term.op.length,
