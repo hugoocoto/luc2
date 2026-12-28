@@ -150,78 +150,17 @@ emit_literal(Emit_Ctx __unused *ctx, __unused Lexeme value)
 }
 
 static Emit_Obj
-emit_binop_both_literal(Emit_Ctx __unused *ctx, Lex_Type op, Expr *l, Expr *r)
-/* do not call this directly. Use emit_binop() instead. */
-{
-        if (l->as.literal.value.type != r->as.literal.value.type) {
-                panic("%s types are different (%s and %s). Casting not implemented\n",
-                      __FUNCTION__,
-                      lexer_lexeme_type_repr(l->as.literal.value.type),
-                      lexer_lexeme_type_repr(r->as.literal.value.type));
-        }
-
-        Lexeme lhs = l->as.literal.value;
-        Lexeme rhs = r->as.literal.value;
-        switch (op) {
-        case PLUS:
-                switch (lhs.type) {
-                case INTEGER: {
-                        long n = lex_parse_long(lhs);
-                        long m = lex_parse_long(rhs);
-                        return EMIT_OBJ(.var_name = format("%ld", n + m), .type = TYPE_INTEGER);
-                }
-
-                case DECIMAL: {
-                        double n = lex_parse_double(lhs);
-                        double m = lex_parse_double(rhs);
-                        return EMIT_OBJ(.var_name = format("d_%lf", n + m), .type = TYPE_DECIMAL);
-                }
-
-                default:
-                        panic("%s: branch %s %s %s not implemented\n",
-                              __FUNCTION__,
-                              lexer_lexeme_type_repr(lhs.type),
-                              lexer_lexeme_type_repr(op),
-                              lexer_lexeme_type_repr(rhs.type));
-                }
-                panic("Unreachable\n");
-
-        case MINUS:
-                switch (lhs.type) {
-                case INTEGER: {
-                        long n = lex_parse_long(lhs);
-                        long m = lex_parse_long(rhs);
-                        return EMIT_OBJ(.var_name = format("%ld", n - m), .type = TYPE_INTEGER);
-                }
-
-                case DECIMAL: {
-                        double n = lex_parse_double(lhs);
-                        double m = lex_parse_double(rhs);
-                        return EMIT_OBJ(.var_name = format("d_%lf", n - m), .type = TYPE_DECIMAL);
-                }
-
-                default:
-                        panic("%s: branch %s %s %s not implemented\n",
-                              __FUNCTION__,
-                              lexer_lexeme_type_repr(lhs.type),
-                              lexer_lexeme_type_repr(op),
-                              lexer_lexeme_type_repr(rhs.type));
-                }
-                panic("Unreachable\n");
-
-
-        default:
-                panic("%s: branch %s not implemented\n", __FUNCTION__, lexer_lexeme_type_repr(op));
-        }
-}
-
-static Emit_Obj
 emit_binop(Emit_Ctx __unused *ctx, Lex_Type op, Expr *l, Expr *r)
 {
-        if (l->type == LITERAL && r->type == LITERAL) return emit_binop_both_literal(ctx, op, l, r);
         Emit_Obj lhs  = emit_exprstmt(ctx, l);
         Emit_Obj rhs  = emit_exprstmt(ctx, r);
         char *varname = get_var_name();
+
+        printf("[%s: var: %s] lhs type: %s (%s), rhs type: %s (%s)\n",
+               __FUNCTION__, varname,
+               expr_type_repr(l->type), lhs.var_name,
+               expr_type_repr(r->type), rhs.var_name);
+
         Type compatible_type;
         if (!type_is_compatible_for_binop(PLUS, lhs.type, rhs.type, &compatible_type)) {
                 panic("Operation %s is not inplemented for %s and %s\n",
@@ -237,42 +176,26 @@ emit_binop(Emit_Ctx __unused *ctx, Lex_Type op, Expr *l, Expr *r)
                 emitln(ctx, "%%%s =%s add %s, %s", varname, trepr, lhs.var_name, rhs.var_name);
                 return EMIT_OBJ(.var_name = format("%%%s", varname), .type = compatible_type);
 
+        case MINUS:
+                emitln(ctx, "%%%s =%s sub %s, %s", varname, trepr, lhs.var_name, rhs.var_name);
+                return EMIT_OBJ(.var_name = format("%%%s", varname), .type = compatible_type);
+
+        case SLASH:
+                emitln(ctx, "%%%s =%s div %s, %s", varname, trepr, lhs.var_name, rhs.var_name);
+                return EMIT_OBJ(.var_name = format("%%%s", varname), .type = compatible_type);
+
+        case STAR:
+                emitln(ctx, "%%%s =%s mul %s, %s", varname, trepr, lhs.var_name, rhs.var_name);
+                return EMIT_OBJ(.var_name = format("%%%s", varname), .type = compatible_type);
+
         default:
                 panic("%s: branch %s not implemented\n", __FUNCTION__, lexer_lexeme_type_repr(op));
         }
 }
 
 static Emit_Obj
-emit_unary_is_literal(Emit_Ctx __unused *ctx, Lexeme op, Expr __unused *rhs)
-{
-        Lexeme r = rhs->as.literal.value;
-
-        switch (op.type) {
-        case MINUS:
-                switch (r.type) {
-                case INTEGER: {
-                        long n = lex_parse_long(r);
-                        return EMIT_OBJ(.var_name = format("%ld", -n), .type = TYPE_INTEGER);
-                }
-
-                default:
-                        panic("%s: branch %s %s not implemented\n",
-                              __FUNCTION__,
-                              lexer_lexeme_type_repr(op.type),
-                              lexer_lexeme_type_repr(r.type));
-                }
-
-        default:
-                panic("%s: branch %s not implemented\n",
-                      __FUNCTION__, lexer_lexeme_type_repr(op.type));
-        }
-}
-
-static Emit_Obj
 emit_unary(Emit_Ctx __unused *ctx, Lexeme op, Expr __unused *rhs)
 {
-        if (rhs->type == LITERAL) return emit_unary_is_literal(ctx, op, rhs);
-
         switch (op.type) {
         case MINUS: {
                 char *varname = get_var_name();
@@ -300,18 +223,10 @@ emit_exprstmt(Emit_Ctx __unused *ctx, __unused Expr *value)
                 return emit_literal(ctx, value->as.literal.value);
 
         case TERM:
-                switch (value->as.term.op.type) {
-                case PLUS:
-                case MINUS:
-                        return emit_binop(ctx, value->as.term.op.type,
-                                          value->as.term.lhs,
-                                          value->as.term.rhs);
-
-                default: panic("unsupported term operator %.*s (%s)\n",
-                               value->as.term.op.length,
-                               value->as.term.op.location.ptr_to.lexeme,
-                               lexer_lexeme_type_repr(value->as.term.op.type));
-                }
+        case FACTOR:
+                return emit_binop(ctx, value->as.term.op.type,
+                                  value->as.term.lhs,
+                                  value->as.term.rhs);
 
         case UNARY:
                 return emit_unary(ctx, value->as.unary.op, value->as.unary.rhs);
@@ -321,7 +236,6 @@ emit_exprstmt(Emit_Ctx __unused *ctx, __unused Expr *value)
         case OREXPR:
         case EQUALITY:
         case COMPARISON:
-        case FACTOR:
         case CALL:
         default: panic("%s with expr type %s not implemented\n", __FUNCTION__, expr_type_repr(value->type));
         }

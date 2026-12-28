@@ -291,13 +291,19 @@ long
 lex_parse_long(Lexeme lex)
 {
         // pray to not get overflowed
-        long n = 0;
+        long n      = 0;
+        bool is_neg = false;
         for (int i = 0; i < lex.length; i++) {
+                if (lex.location.ptr_to.lexeme[i] == '+') continue;
                 if (lex.location.ptr_to.lexeme[i] == '_') continue;
+                if (lex.location.ptr_to.lexeme[i] == '-') {
+                        is_neg = !is_neg;
+                        continue;
+                }
                 if (!isdigit(lex.location.ptr_to.lexeme[i])) panic("Lex '%.*s' is not a digit\n", lex.length,
                                                                    lex.location.ptr_to.lexeme);
                 n *= 10;
                 n += lex.location.ptr_to.lexeme[i] - '0';
         }
-        return n;
+        return is_neg ? -n : n;
 }
